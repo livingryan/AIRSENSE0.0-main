@@ -35,7 +35,6 @@ class AqiService {
   }
 
   async getAqiByCity(city: string): Promise<{ data: AqiObservation | null; isDemo: boolean; error: string | null }> {
-    const q = city.trim().toLowerCase();
     try {
       const { data, error } = await supabase
         .from('aqi_observations')
@@ -49,14 +48,10 @@ class AqiService {
 
       if (data) return { data: data as AqiObservation, isDemo: false, error: null };
 
-      const demo = generateDemoAqiObservations().find(
-        (a) => a.city.toLowerCase() === q || a.state?.toLowerCase() === q || a.city.toLowerCase().includes(q) || (a.state && a.state.toLowerCase().includes(q)),
-      );
+      const demo = generateDemoAqiObservations().find((a) => a.city.toLowerCase() === city.toLowerCase());
       return { data: demo ?? null, isDemo: true, error: null };
     } catch (err) {
-      const demo = generateDemoAqiObservations().find(
-        (a) => a.city.toLowerCase() === q || a.state?.toLowerCase() === q || a.city.toLowerCase().includes(q) || (a.state && a.state.toLowerCase().includes(q)),
-      );
+      const demo = generateDemoAqiObservations().find((a) => a.city.toLowerCase() === city.toLowerCase());
       return {
         data: demo ?? null,
         isDemo: true,

@@ -4,12 +4,11 @@ import { aqiService } from '@/services/aqiService';
 import { weatherService } from '@/services/weatherService';
 import { aiService } from '@/services/aiService';
 import type { Hotspot, AqiObservation, WeatherObservation, AIAnalysisResult } from '@/types';
-import { SOURCE_TYPE_LABELS, RISK_COLORS } from '@/data/indiaData';
-import { SOURCE_CONTEXTS } from '@/data/demoData';
-import { DemoBadge } from '@/components/ui/DemoBadge';
+import { SOURCE_TYPE_LABELS, RISK_COLORS, SOURCE_CONTEXTS } from '@/data/indiaData';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBar } from '@/components/ui/ConfidenceBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -20,7 +19,6 @@ export function SourceAnalysisPage() {
   const [weatherData, setWeatherData] = useState<WeatherObservation[]>([]);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [analysis, setAnalysis] = useState<AIAnalysisResult | null>(null);
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -33,7 +31,6 @@ export function SourceAnalysisPage() {
       setHotspots(hsRes.data);
       setAqiData(aqiRes.data);
       setWeatherData(wxRes.data);
-      setIsDemo(hsRes.isDemo);
       setSelectedHotspot(hsRes.data[0] ?? null);
       setLoading(false);
     }
@@ -62,7 +59,6 @@ export function SourceAnalysisPage() {
         title="Source analysis"
         description="Probable methane emission source attribution for each hotspot"
         meta={<MetaLine>Rule-based model v1</MetaLine>}
-        actions={<DemoBadge show={isDemo} label="Source attribution" />}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -88,12 +84,15 @@ export function SourceAnalysisPage() {
                 </li>
               );
             })}
+            {hotspots.length === 0 && (
+              <li className="px-5 py-8 text-center text-sm text-muted">No verified hotspots available</li>
+            )}
           </ul>
         </Panel>
 
         {/* Analysis */}
         <div className="lg:col-span-2 space-y-4">
-          {selectedHotspot && analysis && (
+          {selectedHotspot && analysis ? (
             <>
               <Panel className="animate-fade-up">
                 <div className="flex items-start justify-between mb-5">
@@ -179,10 +178,16 @@ export function SourceAnalysisPage() {
 
               {/* Provenance footer */}
               <p className="text-xs text-muted px-1">
-                Model <span className="font-mono">{analysis?.modelVersion ?? 'rule-based-v1'}</span> · inputs: hotspot + AQI + weather ·{' '}
-                {selectedHotspot?.data_source === 'simulated' ? 'reference dataset' : 'live observations'}
+                Model <span className="font-mono">{analysis?.modelVersion ?? 'rule-based-v1'}</span> · inputs: hotspot + AQI + weather · verified observations
               </p>
             </>
+          ) : (
+            <Panel className="animate-fade-up">
+              <EmptyState
+                title="No verified observations available"
+                description="Select a verified hotspot to view source attribution."
+              />
+            </Panel>
           )}
         </div>
       </div>

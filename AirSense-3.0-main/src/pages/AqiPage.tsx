@@ -15,10 +15,10 @@ import {
 import { aqiService } from '@/services/aqiService';
 import type { AqiObservation } from '@/types';
 import { AQI_CATEGORIES, getAqiCategory } from '@/data/indiaData';
-import { DemoBadge } from '@/components/ui/DemoBadge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { TrendIndicator } from '@/components/ui/TrendIndicator';
 import { FavoriteStar } from '@/components/ui/FavoriteStar';
 import { mean } from '@/lib/stats';
@@ -54,14 +54,12 @@ export function AqiPage() {
   const [selectedCity, setSelectedCity] = useState<AqiObservation | null>(null);
   const [trend, setTrend] = useState<{ date: string; aqi: number; pm25: number; pm10: number }[]>([]);
   const [search, setSearch] = useState('');
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       const res = await aqiService.getAqiObservations();
       setAqiData(res.data);
-      setIsDemo(res.isDemo);
       setSelectedCity(res.data[0] ?? null);
       setLoading(false);
       if (res.data.length > 0) {
@@ -131,7 +129,6 @@ export function AqiPage() {
         title="Air quality"
         description="Real-time AQI monitoring across Indian cities"
         meta={<MetaLine>{aqiData.length} stations reporting</MetaLine>}
-        actions={<DemoBadge show={isDemo} />}
       />
 
       {/* Category scale — quiet inline legend */}
@@ -235,7 +232,7 @@ export function AqiPage() {
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={5} className="!pl-5 py-10 text-center text-sm text-muted">
-                      No cities match “{search}”
+                      {search ? `No cities match “${search}”` : 'No verified observations available'}
                     </td>
                   </tr>
                 )}
@@ -246,7 +243,7 @@ export function AqiPage() {
 
         {/* Selected city */}
         <div className="lg:col-span-2 space-y-4">
-          {selectedCity && cat && (
+          {selectedCity && cat ? (
             <>
               <Panel className="animate-fade-up">
                 <div className="flex items-start justify-between mb-5">
@@ -403,6 +400,13 @@ export function AqiPage() {
                 </ResponsiveContainer>
               </Panel>
             </>
+          ) : (
+            <Panel className="animate-fade-up">
+              <EmptyState
+                title="No verified observations available"
+                description="Select a monitoring station when verified observations are recorded."
+              />
+            </Panel>
           )}
         </div>
       </div>

@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase';
 import { INDIA_CITIES } from '@/data/indiaData';
-import { generateDemoHotspots, generateDemoAqiObservations, generateDemoWeatherObservations } from '@/data/demoData';
 import type { Hotspot, AqiObservation, WeatherObservation } from '@/types';
 
 export interface SearchResult {
@@ -52,35 +51,9 @@ class SearchService {
             description: `Hotspot ${h.hotspot_code} - Risk: ${h.risk_level}`,
           });
         });
-      } else {
-        const demoHotspots = generateDemoHotspots().filter(
-          (h) => h.name.toLowerCase().includes(q) || h.state?.toLowerCase().includes(q),
-        );
-        demoHotspots.forEach((h) => {
-          results.push({
-            type: 'hotspot',
-            name: h.name,
-            state: h.state ?? undefined,
-            latitude: h.latitude,
-            longitude: h.longitude,
-            description: `Hotspot ${h.hotspot_code} - Risk: ${h.risk_level}`,
-          });
-        });
       }
     } catch {
-      const demoHotspots = generateDemoHotspots().filter(
-        (h) => h.name.toLowerCase().includes(q) || h.state?.toLowerCase().includes(q),
-      );
-      demoHotspots.forEach((h) => {
-        results.push({
-          type: 'hotspot',
-          name: h.name,
-          state: h.state ?? undefined,
-          latitude: h.latitude,
-          longitude: h.longitude,
-          description: `Hotspot ${h.hotspot_code} - Risk: ${h.risk_level}`,
-        });
-      });
+      // In case of network error, return matching cities
     }
 
     return { results: results.slice(0, 20), error: null };
@@ -92,23 +65,12 @@ class SearchService {
     weather: WeatherObservation | null;
     isDemo: boolean;
   }> {
-    const q = city.toLowerCase();
-    const demoHotspots = generateDemoHotspots().filter((h) => h.state?.toLowerCase().includes(q) || h.name.toLowerCase().includes(q));
-    const demoAqi = generateDemoAqiObservations().find((a) => a.city.toLowerCase() === q) ?? null;
-    const demoWeather = generateDemoWeatherObservations().find((w) => w.city.toLowerCase() === q) ?? null;
-
     try {
       const [hotspotRes, aqiRes, weatherRes] = await Promise.all([
         supabase.from('hotspots').select('*').ilike('state', `%${city}%`).limit(10),
         supabase.from('aqi_observations').select('*').ilike('city', city).order('observed_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('weather_observations').select('*').ilike('city', city).order('observed_at', { ascending: false }).limit(1).maybeSingle(),
       ]);
-
-      const hasRealData = (hotspotRes.data && hotspotRes.data.length > 0) || aqiRes.data || weatherRes.data;
-
-      if (!hasRealData) {
-        return { hotspots: demoHotspots, aqi: demoAqi, weather: demoWeather, isDemo: true };
-      }
 
       return {
         hotspots: (hotspotRes.data as Hotspot[]) ?? [],
@@ -117,7 +79,7 @@ class SearchService {
         isDemo: false,
       };
     } catch {
-      return { hotspots: demoHotspots, aqi: demoAqi, weather: demoWeather, isDemo: true };
+      return { hotspots: [], aqi: null, weather: null, isDemo: false };
     }
   }
 }

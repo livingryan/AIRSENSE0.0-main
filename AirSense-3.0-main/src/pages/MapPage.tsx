@@ -7,7 +7,6 @@ import { aqiService } from '@/services/aqiService';
 import { weatherService } from '@/services/weatherService';
 import type { Hotspot, AqiObservation, WeatherObservation, MapLayerConfig } from '@/types';
 import { INDIA_CENTER, INDIA_BOUNDS, RISK_COLORS, getAqiCategory, SOURCE_TYPE_LABELS } from '@/data/indiaData';
-import { DemoBadge } from '@/components/ui/DemoBadge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { FavoriteStar } from '@/components/ui/FavoriteStar';
@@ -23,7 +22,6 @@ export function MapPage() {
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [aqiData, setAqiData] = useState<AqiObservation[]>([]);
   const [weatherData, setWeatherData] = useState<WeatherObservation[]>([]);
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [layers, setLayers] = useState<MapLayerConfig>({
@@ -46,7 +44,6 @@ export function MapPage() {
       setHotspots(hsRes.data);
       setAqiData(aqiRes.data);
       setWeatherData(wxRes.data);
-      setIsDemo(hsRes.isDemo || aqiRes.isDemo);
       setLoading(false);
     }
     loadData();
@@ -67,7 +64,6 @@ export function MapPage() {
         title="Methane map"
         description="Interactive view of hotspots, air quality stations, weather and risk zones"
         meta={<MetaLine>{hotspots.length} sites · {aqiData.length} stations</MetaLine>}
-        actions={<DemoBadge show={isDemo} />}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">

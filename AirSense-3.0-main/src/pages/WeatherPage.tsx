@@ -14,10 +14,10 @@ import {
 import { weatherService } from '@/services/weatherService';
 import { aqiService } from '@/services/aqiService';
 import type { WeatherObservation } from '@/types';
-import { DemoBadge } from '@/components/ui/DemoBadge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { FavoriteStar } from '@/components/ui/FavoriteStar';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { pearson, describeCorrelation } from '@/lib/stats';
@@ -48,7 +48,6 @@ export function WeatherPage() {
   const [selectedCity, setSelectedCity] = useState<WeatherObservation | null>(null);
   const [trend, setTrend] = useState<{ time: string; temperature: number; humidity: number; windSpeed: number }[]>([]);
   const [search, setSearch] = useState('');
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [corrVar, setCorrVar] = useState<CorrVar>('temperature');
 
@@ -59,7 +58,6 @@ export function WeatherPage() {
         aqiService.getAqiObservations(),
       ]);
       setWeatherData(res.data);
-      setIsDemo(res.isDemo);
       setSelectedCity(res.data[0] ?? null);
       const aqiMap: Record<string, number> = {};
       aqiRes.data.forEach((a) => {
@@ -132,7 +130,6 @@ export function WeatherPage() {
         title="Weather"
         description="Atmospheric conditions across the monitoring network"
         meta={<MetaLine>{weatherData.length} ground stations</MetaLine>}
-        actions={<DemoBadge show={isDemo} />}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -171,14 +168,16 @@ export function WeatherPage() {
               );
             })}
             {filtered.length === 0 && (
-              <li className="px-5 py-8 text-center text-sm text-muted">No stations match “{search}”</li>
+              <li className="px-5 py-8 text-center text-sm text-muted">
+                {search ? `No stations match “${search}”` : 'No verified observations available'}
+              </li>
             )}
           </ul>
         </Panel>
 
         {/* Detail */}
         <div className="lg:col-span-2 space-y-4">
-          {selectedCity && (
+          {selectedCity ? (
             <>
               <Panel className="animate-fade-up">
                 <div className="flex items-start justify-between mb-6">
@@ -369,6 +368,13 @@ export function WeatherPage() {
                 </div>
               </Panel>
             </>
+          ) : (
+            <Panel className="animate-fade-up">
+              <EmptyState
+                title="No verified observations available"
+                description="Weather data will appear when monitoring stations report."
+              />
+            </Panel>
           )}
         </div>
       </div>

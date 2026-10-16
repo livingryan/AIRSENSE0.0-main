@@ -35,7 +35,6 @@ class WeatherService {
   }
 
   async getWeatherByCity(city: string): Promise<{ data: WeatherObservation | null; isDemo: boolean; error: string | null }> {
-    const q = city.trim().toLowerCase();
     try {
       const { data, error } = await supabase
         .from('weather_observations')
@@ -49,14 +48,10 @@ class WeatherService {
 
       if (data) return { data: data as WeatherObservation, isDemo: false, error: null };
 
-      const demo = generateDemoWeatherObservations().find(
-        (w) => w.city.toLowerCase() === q || w.state?.toLowerCase() === q || w.city.toLowerCase().includes(q) || (w.state && w.state.toLowerCase().includes(q)),
-      );
+      const demo = generateDemoWeatherObservations().find((w) => w.city.toLowerCase() === city.toLowerCase());
       return { data: demo ?? null, isDemo: true, error: null };
     } catch (err) {
-      const demo = generateDemoWeatherObservations().find(
-        (w) => w.city.toLowerCase() === q || w.state?.toLowerCase() === q || w.city.toLowerCase().includes(q) || (w.state && w.state.toLowerCase().includes(q)),
-      );
+      const demo = generateDemoWeatherObservations().find((w) => w.city.toLowerCase() === city.toLowerCase());
       return {
         data: demo ?? null,
         isDemo: true,
@@ -68,7 +63,7 @@ class WeatherService {
   async getWeatherTrend(
     city: string,
     hours = 24,
-    baseTemp = 28,
+    _baseTemp = 28,
   ): Promise<{ data: WeatherTrendPoint[]; isDemo: boolean }> {
     try {
       const { data, error } = await supabase
@@ -94,10 +89,10 @@ class WeatherService {
       }
 
       const seed = city.charCodeAt(0) + city.length;
-      return { data: generateWeatherTrend(hours, baseTemp, seed), isDemo: true };
+      return { data: generateWeatherTrend(hours, _baseTemp, seed), isDemo: true };
     } catch {
       const seed = city.charCodeAt(0) + city.length;
-      return { data: generateWeatherTrend(hours, baseTemp, seed), isDemo: true };
+      return { data: generateWeatherTrend(hours, _baseTemp, seed), isDemo: true };
     }
   }
 }

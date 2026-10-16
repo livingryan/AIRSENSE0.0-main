@@ -1,5 +1,4 @@
-
-import { useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -19,114 +18,66 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { usePageTitle } from '@/hooks/usePageTitle';
-
-
-// Reference (baseline) methane series used for chart display. These are
-// representative regional observations, not live instrument readings.
-const METHANE_SERIES_MAP: Record<string, { time: string; ppm: number; baseline: number }[]> = {
-  '24h': [
-    { time: '00:00', ppm: 1.83, baseline: 1.88 },
-    { time: '03:00', ppm: 1.85, baseline: 1.88 },
-    { time: '06:00', ppm: 1.82, baseline: 1.88 },
-    { time: '09:00', ppm: 1.91, baseline: 1.88 },
-    { time: '12:00', ppm: 2.15, baseline: 1.88 },
-    { time: '15:00', ppm: 2.45, baseline: 1.88 },
-    { time: '18:00', ppm: 1.98, baseline: 1.88 },
-    { time: '21:00', ppm: 1.89, baseline: 1.88 },
-    { time: 'Now', ppm: 1.88, baseline: 1.88 },
-  ],
-  '7d': [
-    { time: 'Mon', ppm: 1.84, baseline: 1.88 },
-    { time: 'Tue', ppm: 1.86, baseline: 1.88 },
-    { time: 'Wed', ppm: 1.92, baseline: 1.88 },
-    { time: 'Thu', ppm: 2.38, baseline: 1.88 },
-    { time: 'Fri', ppm: 2.01, baseline: 1.88 },
-    { time: 'Sat', ppm: 1.87, baseline: 1.88 },
-    { time: 'Sun', ppm: 1.90, baseline: 1.88 },
-  ],
-  '30d': [
-    { time: 'Week 1', ppm: 1.86, baseline: 1.88 },
-    { time: 'Week 2', ppm: 1.91, baseline: 1.88 },
-    { time: 'Week 3', ppm: 2.04, baseline: 1.88 },
-    { time: 'Week 4', ppm: 1.93, baseline: 1.88 },
-    { time: 'Now', ppm: 1.88, baseline: 1.88 },
-  ],
-};
-
-// Reference alert log entries used to populate the Alert Matrix. These are
-// representative historical events, not live instrument telemetry.
-const SENSOR_ALERT_LOGS: {
-  id: string;
-  timestamp: string;
-  sensorId: string;
-  zone: string;
-  reading: string;
-  status: string;
-  priority: 'critical' | 'warning' | 'elevated' | 'nominal';
-  action: string;
-}[] = [
-  {
-    id: 'LOG-8821',
-    timestamp: '3 mins ago',
-    sensorId: 'SN-CH4-084',
-    zone: 'Zone 7-B · North Landfill',
-    reading: '2.45 ppm',
-    status: 'Leak Detected',
-    priority: 'critical',
-    action: 'Dispatch field verification team',
-  },
-  {
-    id: 'LOG-8819',
-    timestamp: '24 mins ago',
-    sensorId: 'SN-CH4-012',
-    zone: 'Zone 3-A · Industrial Ridge',
-    reading: '1.92 ppm',
-    status: 'Maintenance Needed',
-    priority: 'warning',
-    action: 'Laser sensor calibration scheduled',
-  },
-  {
-    id: 'LOG-8815',
-    timestamp: '1 hour ago',
-    sensorId: 'SN-CH4-105',
-    zone: 'Zone 1-C · Agri-Biomass Site',
-    reading: '2.08 ppm',
-    status: 'Elevated Plume',
-    priority: 'elevated',
-    action: 'Review plume trajectory model',
-  },
-  {
-    id: 'LOG-8809',
-    timestamp: '3 hours ago',
-    sensorId: 'SN-CH4-044',
-    zone: 'Zone 5-D · Urban Perimeter',
-    reading: '1.81 ppm',
-    status: 'Nominal Baseline',
-    priority: 'nominal',
-    action: 'None required',
-  },
-  {
-    id: 'LOG-8803',
-    timestamp: '5 hours ago',
-    sensorId: 'SN-CH4-092',
-    zone: 'Zone 2-F · Petrochem Terminal',
-    reading: '2.31 ppm',
-    status: 'Leak Detected',
-    priority: 'critical',
-    action: 'Isolate and vent affected sector',
-  },
-];
+import { methaneService, type MethaneTrendPoint } from '@/services/methaneService';
+import { alertService } from '@/services/alertService';
+import type { Hotspot, EnvironmentalAlert } from '@/types';
+import { timeAgo } from '@/lib/format';
 
 export function DashboardPage() {
   usePageTitle('EVS Methane Detection Dashboard');
   const [activeRange, setActiveRange] = useState<'24h' | '7d' | '30d'>('24h');
   const [filterPriority, setFilterPriority] = useState<string>('all');
+  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
+  const [alerts, setAlerts] = useState<EnvironmentalAlert[]>([]);
+  const [trend, setTrend] = useState<MethaneTrendPoint[]>([]);
 
-  const chartData = METHANE_SERIES_MAP[activeRange];
+  useEffect(() => {
+    async function loadData() {
+      const [hsRes, alRes] = await Promise.all([
+        methaneService.getHotspots(),
+        alertService.getAlerts(),
+      ]);
+      setHotspots(hsRes.data);
+      setAlerts(alRes.data);
+    }
+    loadData();
+  }, []);
 
-  const filteredLogs = SENSOR_ALERT_LOGS.filter((log) => {
+  useEffect(() => {
+    async function loadTrend() {
+      const days = activeRange === '24h' ? 1 : activeRange === '7d' ? 7 : 30;
+      const res = await methaneService.getMethaneTrend(0, 0, days);
+      setTrend(res.data);
+    }
+    loadTrend();
+  }, [activeRange]);
+
+  const peakMethane = useMemo(() => {
+    if (hotspots.length === 0) return null;
+    return Math.max(...hotspots.map((h) => h.methane_index));
+  }, [hotspots]);
+
+  const peakHotspot = useMemo(() => {
+    if (peakMethane === null) return null;
+    return hotspots.find((h) => h.methane_index === peakMethane) ?? null;
+  }, [hotspots, peakMethane]);
+
+  const latestHotspot = hotspots[0] ?? null;
+
+  const chartData = useMemo(() => {
+    return trend.map((t) => ({
+      time: t.date,
+      ppm: t.value > 100 ? t.value / 1000 : t.value,
+      baseline: 1.88,
+    }));
+  }, [trend]);
+
+  const filteredLogs = alerts.filter((log) => {
     if (filterPriority === 'all') return true;
-    return log.priority === filterPriority;
+    if (filterPriority === 'critical') return log.severity === 'critical';
+    if (filterPriority === 'warning') return log.severity === 'high' || log.severity === 'medium';
+    if (filterPriority === 'nominal') return log.severity === 'low';
+    return true;
   });
 
   return (
@@ -147,34 +98,45 @@ export function DashboardPage() {
               <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 font-semibold">
                 Environmental Studies (EVS) · Atmospheric Methane Observatory
               </span>
-              
             </div>
 
             {/* Readout Hero */}
             <div>
               <p className="text-xs text-slate-400 font-mono tracking-wider uppercase">
-                Regional Observation
+                {latestHotspot ? `Observation · ${latestHotspot.name}` : 'Regional Observation'}
               </p>
               <div className="flex items-baseline gap-3 mt-1.5">
                 <h1
                   id="hero-heading"
                   className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-white font-mono"
                 >
-                  1.88
+                  {latestHotspot
+                    ? (latestHotspot.methane_index > 100
+                        ? (latestHotspot.methane_index / 1000).toFixed(2)
+                        : latestHotspot.methane_index.toFixed(2))
+                    : '—'}
                 </h1>
                 <span className="text-2xl sm:text-3xl font-semibold text-[var(--color-primary-bg)] font-sans">
-                  ppm
+                  {latestHotspot ? 'ppm' : ''}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-400">
-                <span className="inline-flex items-center gap-1 text-[var(--color-primary-bg)]/90 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Within Safe Atmospheric Baseline
-                </span>
-                <span className="text-slate-600">·</span>
-                <span>Global tropospheric standard ~1.80–1.92 ppm</span>
-                <span className="text-slate-600">·</span>
-                
+                {latestHotspot ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 text-[var(--color-primary-bg)]/90 font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      {latestHotspot.risk_level === 'low' || latestHotspot.risk_level === 'moderate'
+                        ? 'Within Atmospheric Baseline'
+                        : `${latestHotspot.risk_level.toUpperCase()} Risk Detected`}
+                    </span>
+                    <span className="text-slate-600">·</span>
+                    <span>Confidence {latestHotspot.confidence_score}%</span>
+                    <span className="text-slate-600">·</span>
+                    <span>{timeAgo(latestHotspot.detection_timestamp)}</span>
+                  </>
+                ) : (
+                  <span className="text-slate-400">No verified observations available</span>
+                )}
               </div>
             </div>
           </div>
@@ -207,38 +169,50 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">24</span>
-            <span className="text-xs font-medium text-[var(--color-text-secondary)]">Regional Zones</span>
+            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">
+              {hotspots.length > 0 ? hotspots.length : '—'}
+            </span>
+            <span className="text-xs font-medium text-[var(--color-text-secondary)]">Verified Sites</span>
           </div>
           <p className="text-xs text-slate-400 mt-2.5">
-            Regional monitoring coverage across active zones.
+            {hotspots.length > 0
+              ? 'Monitoring sites under observation across active regions.'
+              : 'No verified observation sites available.'}
           </p>
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>High Activity: 4 Zones</span>
-            <span className="text-[var(--color-text-secondary)]">0 Unmapped</span>
+            <span>High Risk: {hotspots.filter((h) => h.risk_level === 'high' || h.risk_level === 'critical').length} Zones</span>
+            <span className="text-[var(--color-text-secondary)]">{hotspots.length} Total</span>
           </div>
         </div>
 
-        {/* Summary Card 2: Peak Emission Level (24h) */}
+        {/* Summary Card 2: Peak Emission Level */}
         <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-5 hover:border-slate-700/80 transition-all duration-200 shadow-md">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-mono uppercase tracking-wider text-slate-400">
-              Peak Emission Level (24h)
+              Peak Emission Level
             </span>
             <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[var(--color-text-secondary)]">
               <Layers className="w-4 h-4" />
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">2.45</span>
-            <span className="text-xs font-semibold text-[var(--color-text-secondary)] font-mono">ppm</span>
+            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">
+              {peakMethane !== null
+                ? (peakMethane > 100 ? (peakMethane / 1000).toFixed(2) : peakMethane.toFixed(2))
+                : '—'}
+            </span>
+            {peakMethane !== null && (
+              <span className="text-xs font-semibold text-[var(--color-text-secondary)] font-mono">ppm</span>
+            )}
           </div>
           <p className="text-xs text-slate-400 mt-2.5">
-            Peak observed concentration in regional monitoring.
+            {peakHotspot ? `Peak observed concentration in ${peakHotspot.name}.` : 'No verified observations available.'}
           </p>
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Observation window: 24h</span>
-            <span className="text-[var(--color-text-secondary)] font-semibold">Under Review</span>
+            <span>Status:</span>
+            <span className="text-[var(--color-text-secondary)] font-semibold">
+              {peakHotspot ? `${peakHotspot.risk_level.toUpperCase()} RISK` : 'Unavailable'}
+            </span>
           </div>
         </div>
 
@@ -253,15 +227,21 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">Regional</span>
-            <span className="text-xs text-slate-400 font-mono">Network</span>
+            <span className="text-3xl sm:text-4xl font-bold font-mono text-white">
+              {hotspots.length > 0 ? new Set(hotspots.map((h) => h.state).filter(Boolean)).size : '—'}
+            </span>
+            <span className="text-xs text-slate-400 font-mono">States Monitored</span>
           </div>
           <p className="text-xs text-slate-400 mt-2.5">
-            Regional monitoring network across active stations.
+            {hotspots.length > 0
+              ? 'Observation coverage across reporting states.'
+              : 'No verified observation data currently available.'}
           </p>
           <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Data freshness:</span>
-            <span className="text-[var(--color-text-secondary)]">Current</span>
+            <span>Data source:</span>
+            <span className="text-[var(--color-text-secondary)]">
+              {hotspots.length > 0 ? 'Verified Observations' : 'Awaiting Data'}
+            </span>
           </div>
         </div>
       </section>
@@ -277,7 +257,7 @@ export function DashboardPage() {
               <span>Methane Concentration Trends · Atmospheric CH₄</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Historical methane observations from regional monitoring stations.
+              Verified methane observations from monitoring network.
             </p>
           </div>
 
@@ -304,79 +284,92 @@ export function DashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 px-4 rounded-xl bg-slate-950/60 border border-slate-800/70 text-xs font-mono">
           <div>
             <span className="text-slate-500 uppercase text-[10px]">Current Baseline</span>
-            <p className="text-[var(--color-primary-bg)] font-bold text-sm">1.88 ppm</p>
+            <p className="text-[var(--color-primary-bg)] font-bold text-sm">
+              {chartData.length > 0 ? `${chartData[chartData.length - 1].ppm.toFixed(2)} ppm` : '—'}
+            </p>
           </div>
           <div>
             <span className="text-slate-500 uppercase text-[10px]">Period Minimum</span>
-            <p className="text-slate-200 font-bold text-sm">1.82 ppm</p>
+            <p className="text-slate-200 font-bold text-sm">
+              {chartData.length > 0 ? `${Math.min(...chartData.map((d) => d.ppm)).toFixed(2)} ppm` : '—'}
+            </p>
           </div>
           <div>
             <span className="text-slate-500 uppercase text-[10px]">Period Peak</span>
-            <p className="text-[var(--color-text-secondary)] font-bold text-sm">2.45 ppm</p>
+            <p className="text-[var(--color-text-secondary)] font-bold text-sm">
+              {chartData.length > 0 ? `${Math.max(...chartData.map((d) => d.ppm)).toFixed(2)} ppm` : '—'}
+            </p>
           </div>
           <div>
-            <span className="text-slate-500 uppercase text-[10px]">Absorption Index</span>
-            <p className="text-[var(--color-primary-bg)] font-bold text-sm">Observation Quality</p>
+            <span className="text-slate-500 uppercase text-[10px]">Observation Status</span>
+            <p className="text-[var(--color-primary-bg)] font-bold text-sm">
+              {chartData.length > 0 ? 'Verified' : 'Unavailable'}
+            </p>
           </div>
         </div>
 
         {/* Time-series Line Chart Display Area */}
         <div className="h-72 w-full pt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
-              <defs>
-                <linearGradient id="ch4Glow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7C9CC5" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="#7C9CC5" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="time"
-                stroke="#64748b"
-                tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}
-                tickLine={false}
-                axisLine={{ stroke: '#334155' }}
-              />
-              <YAxis
-                stroke="#64748b"
-                domain={[1.7, 2.6]}
-                tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#090d16',
-                  borderColor: '#334155',
-                  borderRadius: '0.75rem',
-                  color: '#f8fafc',
-                  fontSize: '12px',
-                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.5)',
-                }}
-                labelStyle={{ color: '#94a3b8', marginBottom: '4px', fontFamily: 'monospace' }}
-                formatter={(val) => [val != null ? `${Number(val).toFixed(2)} ppm` : '', 'CH₄ Methane']}
-              />
-              <Line
-                type="monotone"
-                dataKey="baseline"
-                stroke="#475569"
-                strokeDasharray="4 4"
-                strokeWidth={1.5}
-                dot={false}
-                name="Safe Baseline"
-              />
-              <Line
-                type="monotone"
-                dataKey="ppm"
-                stroke="#7C9CC5"
-                strokeWidth={2.75}
-                dot={{ fill: "#7C9CC5", r: 3.5, strokeWidth: 1, stroke: "#0B1220" }}
-                activeDot={{ r: 6, fill: "#7C9CC5", stroke: '#064e3b', strokeWidth: 2 }}
-                name="CH₄ Observed"
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="ch4Glow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#7C9CC5" stopOpacity={0.4} />
+                    <stop offset="100%" stopColor="#7C9CC5" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" vertical={false} />
+                <XAxis
+                  dataKey="time"
+                  stroke="#64748b"
+                  tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}
+                  tickLine={false}
+                  axisLine={{ stroke: '#334155' }}
+                />
+                <YAxis
+                  stroke="#64748b"
+                  tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#090d16',
+                    borderColor: '#334155',
+                    borderRadius: '0.75rem',
+                    color: '#f8fafc',
+                    fontSize: '12px',
+                    boxShadow: '0 10px 25px -5px rgba(0,0,0,0.5)',
+                  }}
+                  labelStyle={{ color: '#94a3b8', marginBottom: '4px', fontFamily: 'monospace' }}
+                  formatter={(val) => [val != null ? `${Number(val).toFixed(2)} ppm` : '', 'CH₄ Methane']}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="baseline"
+                  stroke="#475569"
+                  strokeDasharray="4 4"
+                  strokeWidth={1.5}
+                  dot={false}
+                  name="Safe Baseline"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="ppm"
+                  stroke="#7C9CC5"
+                  strokeWidth={2.75}
+                  dot={{ fill: '#7C9CC5', r: 3.5, strokeWidth: 1, stroke: '#0B1220' }}
+                  activeDot={{ r: 6, fill: '#7C9CC5', stroke: '#064e3b', strokeWidth: 2 }}
+                  name="CH₄ Observed"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full w-full flex flex-col items-center justify-center text-slate-500 font-mono text-xs">
+              <p>No verified observations available for the selected period.</p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -391,7 +384,7 @@ export function DashboardPage() {
               <span>Alert Matrix · Regional Monitoring Events</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Representative alert history from reference monitoring data.
+              Verified alert history from monitoring network.
             </p>
           </div>
 
@@ -399,8 +392,8 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'All Events' },
-              { id: 'critical', label: 'Leak Detected' },
-              { id: 'warning', label: 'Maintenance' },
+              { id: 'critical', label: 'Critical' },
+              { id: 'warning', label: 'Warning' },
               { id: 'nominal', label: 'Nominal' },
             ].map((f) => (
               <button
@@ -431,53 +424,53 @@ export function DashboardPage() {
             </thead>
             <tbody className="divide-y divide-slate-800 text-slate-300">
               {filteredLogs.map((log) => {
-                const isLeak = log.priority === 'critical';
-                const isWarn = log.priority === 'warning';
-                const isElev = log.priority === 'elevated';
+                const isCrit = log.severity === 'critical';
+                const isHigh = log.severity === 'high';
+                const isMed = log.severity === 'medium';
 
                 return (
                   <tr key={log.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="py-3.5 px-5 font-mono text-slate-400 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="w-3 h-3 text-slate-500" />
-                        <span>{log.timestamp}</span>
+                        <span>{timeAgo(log.triggered_at)}</span>
                       </div>
                     </td>
                     <td className="py-3.5 px-5">
-                      <p className="font-medium text-slate-200">{log.zone}</p>
-                      <span className="font-mono text-[10px] text-slate-500">{log.sensorId}</span>
+                      <p className="font-medium text-slate-200">{log.location_name}</p>
+                      <span className="font-mono text-[10px] text-slate-500">{log.state ?? 'Station'}</span>
                     </td>
                     <td className="py-3.5 px-5 font-mono font-bold text-slate-100 whitespace-nowrap">
-                      {log.reading}
+                      {log.reason}
                     </td>
                     <td className="py-3.5 px-5 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-                          isLeak
+                          isCrit
                             ? 'bg-rose-500/10 text-[var(--color-text-secondary)] border-rose-500/30'
-                            : isWarn
+                            : isHigh
                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                            : isElev
+                            : isMed
                             ? 'bg-orange-500/10 text-orange-400 border-orange-500/30'
                             : 'bg-[var(--color-primary-bg)]/10 text-[var(--color-primary-bg)] border-[var(--color-primary-bg)]/30'
                         }`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            isLeak
+                            isCrit
                               ? 'bg-rose-400 animate-pulse'
-                              : isWarn
+                              : isHigh
                               ? 'bg-amber-400'
-                              : isElev
+                              : isMed
                               ? 'bg-orange-400'
                               : 'bg-[var(--color-primary-bg)]'
                           }`}
                         />
-                        {log.status}
+                        {log.severity}
                       </span>
                     </td>
                     <td className="py-3.5 px-5 text-slate-400 font-sans">
-                      {log.action}
+                      {log.recommended_action ?? 'Monitor situation'}
                     </td>
                   </tr>
                 );
@@ -486,7 +479,7 @@ export function DashboardPage() {
               {filteredLogs.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-500 font-mono">
-                    No logs matching filter criteria
+                    No verified alert records available
                   </td>
                 </tr>
               )}
@@ -498,4 +491,3 @@ export function DashboardPage() {
     </div>
   );
 }
-

@@ -1,4 +1,4 @@
-import type { IndiaCity } from '@/types';
+import type { IndiaCity, SourceType } from '@/types';
 
 export const INDIA_CITIES: IndiaCity[] = [
   { name: 'Delhi', state: 'Delhi', latitude: 28.6139, longitude: 77.209 },
@@ -59,6 +59,18 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   wetlands: 'Wetlands',
   industrial: 'Industrial',
   unknown: 'Unknown',
+};
+
+export const SOURCE_CONTEXTS: Record<SourceType, string[]> = {
+  agriculture: ['rice cultivation patterns', 'crop residue burning activity', 'fertilizer application zone'],
+  livestock: ['dense cattle population area', 'dairy farm cluster', 'animal husbandry region'],
+  landfill: ['proximity to waste-management site', 'urban dump zone', 'municipal solid waste area'],
+  wastewater: ['treatment plant vicinity', 'sewage network cluster', 'urban drainage zone'],
+  oil_gas: ['natural gas infrastructure nearby', 'refinery corridor', 'pipeline network area'],
+  coal_mining: ['coal belt region', 'open-cast mining zone', 'pithead extraction area'],
+  wetlands: ['marshland and waterlogged zone', 'floodplain ecosystem', 'wetland habitat area'],
+  industrial: ['heavy industry cluster', 'manufacturing zone', 'chemical processing corridor'],
+  unknown: ['unclassified environmental signature', 'diffuse emission source'],
 };
 
 /**

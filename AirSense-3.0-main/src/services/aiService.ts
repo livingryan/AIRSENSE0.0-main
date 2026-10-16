@@ -7,8 +7,7 @@ import type {
   SourceType,
   RiskLevel,
 } from '@/types';
-import { generateDemoSourcePredictions, SOURCE_CONTEXTS } from '@/data/demoData';
-import { getAqiCategory } from '@/data/indiaData';
+import { getAqiCategory, SOURCE_CONTEXTS } from '@/data/indiaData';
 
 interface AIAnalysisInput {
   hotspot: Hotspot;
@@ -92,11 +91,13 @@ class AIService {
     riskScore = Math.min(100, riskScore);
     const riskLevel: RiskLevel = riskScore >= 70 ? 'critical' : riskScore >= 50 ? 'high' : riskScore >= 25 ? 'moderate' : 'low';
 
-    const predictions = generateDemoSourcePredictions(hotspot);
-    const probableSources = predictions
-      .sort((a, b) => b.probability - a.probability)
-      .slice(0, 4)
-      .map((p) => ({ source: p.source_type as SourceType, probability: p.probability }));
+    const probableSources: { source: SourceType; probability: number }[] = [];
+    if (hotspot.probable_source && hotspot.probable_source !== 'unknown') {
+      probableSources.push({
+        source: hotspot.probable_source,
+        probability: Math.round(hotspot.confidence_score) || 75,
+      });
+    }
 
     const topSource = probableSources[0];
     if (topSource) {
@@ -122,7 +123,21 @@ class AIService {
   }
 
   getSourcePredictions(hotspot: Hotspot): SourcePrediction[] {
-    return generateDemoSourcePredictions(hotspot);
+    if (!hotspot.probable_source || hotspot.probable_source === 'unknown') {
+      return [];
+    }
+    return [
+      {
+        id: `pred-${hotspot.id}-0`,
+        hotspot_id: hotspot.id,
+        source_type: hotspot.probable_source,
+        probability: Math.round(hotspot.confidence_score) || 75,
+        confidence: hotspot.confidence_score,
+        explanation: `The detected pattern is consistent with ${hotspot.probable_source.replace('_', ' ')} based on hotspot geographic attributes.`,
+        model_version: this.modelVersion,
+        created_at: hotspot.detection_timestamp || new Date().toISOString(),
+      },
+    ];
   }
 }
 

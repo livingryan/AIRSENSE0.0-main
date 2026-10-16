@@ -17,10 +17,10 @@ import { weatherService } from '@/services/weatherService';
 import { predictionService } from '@/services/predictionService';
 import type { Hotspot, PredictionResult } from '@/types';
 import { RISK_COLORS } from '@/data/indiaData';
-import { DemoBadge } from '@/components/ui/DemoBadge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBar } from '@/components/ui/ConfidenceBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import {
@@ -40,14 +40,12 @@ export function PredictionsPage() {
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [trend, setTrend] = useState<{ date: string; value: number }[]>([]);
   const [forecast, setForecast] = useState<{ date: string; value: number; forecast: boolean }[]>([]);
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       const res = await methaneService.getHotspots();
       setHotspots(res.data);
-      setIsDemo(res.isDemo);
       setSelectedHotspot(res.data[0] ?? null);
       setLoading(false);
     }
@@ -114,7 +112,6 @@ export function PredictionsPage() {
         title="Predictions"
         description="Environmental risk projection from historical trends and current conditions"
         meta={<MetaLine>Model v1 · trend projection</MetaLine>}
-        actions={<DemoBadge show={isDemo} label="Trend projection" />}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -140,12 +137,15 @@ export function PredictionsPage() {
                 </li>
               );
             })}
+            {hotspots.length === 0 && (
+              <li className="px-5 py-8 text-center text-sm text-muted">No verified sites available</li>
+            )}
           </ul>
         </Panel>
 
         {/* Prediction */}
         <div className="lg:col-span-2 space-y-4">
-          {selectedHotspot && prediction && (
+          {selectedHotspot && prediction ? (
             <>
               <Panel className="animate-fade-up">
                 <div className="flex items-start justify-between mb-5">
@@ -283,6 +283,13 @@ export function PredictionsPage() {
                 </p>
               </div>
             </>
+          ) : (
+            <Panel className="animate-fade-up">
+              <EmptyState
+                title="No verified observations available"
+                description="Select a verified monitoring site to generate predictions."
+              />
+            </Panel>
           )}
         </div>
       </div>

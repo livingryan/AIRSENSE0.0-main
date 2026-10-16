@@ -4,7 +4,6 @@ import { Bell, CheckCheck, ChevronDown, Mail, MailOpen } from 'lucide-react';
 import { alertService } from '@/services/alertService';
 import type { EnvironmentalAlert } from '@/types';
 import { SEVERITY_COLORS } from '@/data/indiaData';
-import { DemoBadge } from '@/components/ui/DemoBadge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
@@ -24,19 +23,16 @@ export function AlertsPage() {
   usePageTitle('Alerts');
   const navigate = useNavigate();
   const [alerts, setAlerts] = useState<EnvironmentalAlert[]>([]);
-  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortMode>('recent');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  // Optimistic read state layered over server/demo data
   const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     async function load() {
       const res = await alertService.getAlerts();
       setAlerts(res.data);
-      setIsDemo(res.isDemo);
       setLoading(false);
     }
     load();
@@ -68,7 +64,7 @@ export function AlertsPage() {
   const toggleRead = async (alert: EnvironmentalAlert) => {
     const next = !effectiveRead(alert);
     setReadOverrides((prev) => ({ ...prev, [alert.id]: next }));
-    if (!alert.id.startsWith('demo-') && next) {
+    if (next) {
       await alertService.markAsRead(alert.id);
     }
   };
@@ -79,7 +75,7 @@ export function AlertsPage() {
       overrides[a.id] = true;
     });
     setReadOverrides((prev) => ({ ...prev, ...overrides }));
-    const persistable = alerts.filter((a) => !a.id.startsWith('demo-') && !effectiveRead(a));
+    const persistable = alerts.filter((a) => !effectiveRead(a));
     await Promise.allSettled(persistable.map((a) => alertService.markAsRead(a.id)));
   };
 
@@ -92,14 +88,11 @@ export function AlertsPage() {
         description="Automated notifications for methane events, poor air quality and unusual patterns"
         meta={<MetaLine>{counts.all} total · {counts.critical} critical · {unreadCount} unread</MetaLine>}
         actions={
-          <>
-            <DemoBadge show={isDemo} />
-            {unreadCount > 0 && (
-              <button onClick={() => void markAllRead()} className="btn-secondary !py-1.5 !px-3 text-[13px] gap-1.5">
-                <CheckCheck className="w-3.5 h-3.5" /> Mark all read
-              </button>
-            )}
-          </>
+          unreadCount > 0 ? (
+            <button onClick={() => void markAllRead()} className="btn-secondary !py-1.5 !px-3 text-[13px] gap-1.5">
+              <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+            </button>
+          ) : undefined
         }
       />
 
@@ -167,7 +160,7 @@ export function AlertsPage() {
                       <p className="text-[13px] text-secondary mt-1 leading-relaxed line-clamp-2">{alert.reason}</p>
                       <p className="mono-label uppercase text-muted mt-2">
                         {timeAgo(alert.triggered_at)} · {alert.state ?? '—'} ·{' '}
-                        {alert.data_source === 'simulated' ? 'Simulated' : 'System'}
+                        {alert.data_source && alert.data_source !== 'simulated' ? alert.data_source.replace('_', ' ') : 'System'}
                       </p>
                     </button>
 
@@ -217,7 +210,7 @@ export function AlertsPage() {
                                 ? `${alert.latitude.toFixed(3)}, ${alert.longitude.toFixed(3)}`
                                 : '—',
                           },
-                          { label: 'Source', value: alert.data_source === 'simulated' ? 'Simulated' : 'System' },
+                          { label: 'Source', value: 'System' },
                           { label: 'Type', value: alert.alert_type.replace('_', ' ') },
                         ].map((row) => (
                           <div key={row.label}>

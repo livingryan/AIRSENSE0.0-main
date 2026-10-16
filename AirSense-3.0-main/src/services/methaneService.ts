@@ -60,10 +60,9 @@ class MethaneService {
       if (error) throw error;
       return { data: (data as Hotspot) ?? null, isDemo: false, error: null };
     } catch (err) {
-      const demo = generateDemoHotspots().find((h) => h.id === id);
       return {
-        data: demo ?? null,
-        isDemo: true,
+        data: null,
+        isDemo: false,
         error: err instanceof Error ? err.message : 'Unable to retrieve hotspot.',
       };
     }
