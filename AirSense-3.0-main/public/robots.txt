@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://airsense-6-7-main-g2fc.vercel.app/sitemap.xml

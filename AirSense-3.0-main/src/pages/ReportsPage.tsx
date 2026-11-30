@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileText, Download, MapPin, FileBarChart, CheckCircle, ChevronDown, History } from 'lucide-react';
+import { FileText, Download, Printer, MapPin, FileBarChart, CheckCircle, ChevronDown, History } from 'lucide-react';
 import { methaneService } from '@/services/methaneService';
 import { aqiService } from '@/services/aqiService';
 import { weatherService } from '@/services/weatherService';
@@ -185,25 +185,44 @@ export function ReportsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const downloadPDF = () => {
+  const printReport = () => {
     // Generate a printable HTML report
     const reportHTML = `
-      <html><head><title>AirSense India Report</title>
+      <!doctype html>
+      <html><head><meta charset="utf-8" /><title>AirSense India Report</title>
       <style>
-        body { font-family: Arial, sans-serif; padding: 40px; color: #17191B; }
-        h1 { color: #3F6E54; } h2 { color: #355946; border-bottom: 1px solid #E5E5DF; padding-bottom: 8px; }
-        .section { margin-bottom: 24px; } .stat { display: inline-block; margin-right: 24px; }
-        .stat-value { font-size: 28px; font-weight: bold; color: #3F6E54; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; padding: 32px; color: #17191B; line-height: 1.5; max-width: 960px; margin: 0 auto; }
+        h1 { color: #3F6E54; margin-bottom: 6px; font-size: 24px; }
+        h2 { color: #355946; border-bottom: 1px solid #E5E5DF; padding-bottom: 6px; margin-top: 24px; font-size: 16px; }
+        .meta { color: #525860; font-size: 13px; margin: 2px 0; }
+        .toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+        .print-btn { background: #3F6E54; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .section { margin-bottom: 22px; break-inside: avoid; page-break-inside: avoid; }
+        .stat { display: inline-block; margin-right: 28px; margin-top: 8px; }
+        .stat-value { font-size: 26px; font-weight: bold; color: #3F6E54; }
         .stat-label { font-size: 12px; color: #6E757A; }
-        table { width: 100%; border-collapse: collapse; margin: 12px 0; }
-        th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #E5E5DF; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; table-layout: fixed; word-wrap: break-word; }
+        thead { display: table-header-group; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
+        th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #E5E5DF; font-size: 12px; }
         th { background: #F0F0EC; font-weight: 600; }
-        .disclaimer { margin-top: 40px; padding: 16px; background: #FAF6EC; border-radius: 8px; font-size: 11px; color: #9E7B2C; }
+        .disclaimer { margin-top: 32px; padding: 14px 16px; background: #FAF6EC; border-radius: 8px; font-size: 11px; color: #9E7B2C; break-inside: avoid; page-break-inside: avoid; }
+        @page { margin: 16mm; }
+        @media print {
+          body { padding: 0; max-width: none; font-size: 11pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          nav, button, .no-print { display: none !important; }
+          table { page-break-inside: auto; }
+          th { background: #F0F0EC !important; }
+        }
       </style></head>
       <body>
+        <div class="toolbar no-print">
+          <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+        </div>
         <h1>AirSense — Environmental Intelligence Report</h1>
-        <p>Location: ${location || 'All India'} | Date Range: ${dateFrom || 'N/A'} to ${dateTo || 'N/A'}</p>
-        <p>Generated: ${new Date().toLocaleString()}</p>
+        <p class="meta">Location: ${location || 'All India'} | Date Range: ${dateFrom || 'N/A'} to ${dateTo || 'N/A'}</p>
+        <p class="meta">Generated: ${new Date().toLocaleString()}</p>
         <div class="section">
           <h2>1. Executive Summary</h2>
           <p>This report provides an overview of environmental conditions ${location ? `in ${location}` : 'across India'}.</p>
@@ -217,29 +236,29 @@ export function ReportsPage() {
         </div>
         <div class="section">
           <h2>3. Hotspot Analysis</h2>
-          <table><tr><th>Code</th><th>Name</th><th>Methane (ppb)</th><th>Risk</th><th>Source</th></tr>
+          <table><thead><tr><th>Code</th><th>Name</th><th>Methane (ppb)</th><th>Risk</th><th>Source</th></tr></thead><tbody>
           ${hotspots.slice(0, 20).map((h) => `<tr><td>${h.hotspot_code}</td><td>${h.name}</td><td>${h.methane_index}</td><td>${h.risk_level}</td><td>${h.probable_source ?? 'unknown'}</td></tr>`).join('')}
-          </table>
+          </tbody></table>
         </div>
         <div class="section">
           <h2>4. AQI Analysis</h2>
-          <table><tr><th>City</th><th>AQI</th><th>Dominant Pollutant</th></tr>
+          <table><thead><tr><th>City</th><th>AQI</th><th>Dominant Pollutant</th></tr></thead><tbody>
           ${aqiData.slice(0, 20).map((a) => `<tr><td>${a.city}</td><td>${a.aqi}</td><td>${a.dominant_pollutant ?? 'N/A'}</td></tr>`).join('')}
-          </table>
+          </tbody></table>
         </div>
         <div class="section">
           <h2>5. Weather Conditions</h2>
-          <table><tr><th>City</th><th>Temp</th><th>Wind</th><th>Humidity</th></tr>
+          <table><thead><tr><th>City</th><th>Temp</th><th>Wind</th><th>Humidity</th></tr></thead><tbody>
           ${weatherData.slice(0, 10).map((w) => `<tr><td>${w.city}</td><td>${w.temperature}°C</td><td>${w.wind_speed} km/h</td><td>${w.humidity}%</td></tr>`).join('')}
-          </table>
+          </tbody></table>
         </div>
         <div class="section">
           <h2>10. Data Sources</h2>
-                    <p>${isDemo ? 'AirSense reference dataset' : 'Satellite observations, government datasets, weather and AQI APIs'}</p>
+          <p>${isDemo ? 'AirSense reference dataset' : 'Satellite observations, government datasets, weather and AQI APIs'}</p>
         </div>
         <div class="disclaimer">
           AirSense India is an environmental monitoring and analytical platform. Methane measurements, source classifications,
-                    risk scores, predictions and projections may contain uncertainty and should not be treated as definitive scientific attribution
+          risk scores, predictions and projections may contain uncertainty and should not be treated as definitive scientific attribution
           without independent verification.
         </div>
       </body></html>
@@ -270,7 +289,7 @@ export function ReportsPage() {
       <PageHeader
         title="Reports"
         description="Generate comprehensive environmental intelligence reports for any location"
-        meta={<MetaLine>PDF · CSV export</MetaLine>}
+        meta={<MetaLine>Print / PDF · CSV export</MetaLine>}
         actions={<DemoBadge show={isDemo} />}
       />
 
@@ -345,8 +364,8 @@ export function ReportsPage() {
           </div>
 
           <div className="flex gap-3">
-            <button onClick={downloadPDF} className="btn-primary flex-1 flex items-center justify-center gap-2">
-              <Download className="w-4 h-4" /> Export PDF
+            <button onClick={printReport} className="btn-primary flex-1 flex items-center justify-center gap-2">
+              <Printer className="w-4 h-4" /> Print / Save as PDF
             </button>
             <button onClick={downloadCSV} className="btn-secondary flex-1 flex items-center justify-center gap-2">
               <Download className="w-4 h-4" /> Export CSV
