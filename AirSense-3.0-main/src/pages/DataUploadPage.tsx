@@ -1,4 +1,4 @@
-import { useState, useRef, type ChangeEvent } from 'react';
+import { useState, useRef, useMemo, type ChangeEvent } from 'react';
 import {
   Upload,
   FileText,
@@ -14,9 +14,29 @@ import { INDIA_CITIES } from '@/data/indiaData';
 import { DemoBadge } from '@/components/ui/DemoBadge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import {
+  MAX_FILE_SIZE_BYTES,
+  MAX_IMPORT_ROWS,
+  PREVIEW_ROW_LIMIT,
+  IMPORT_BATCH_SIZE,
+  parseCsvContent,
+  parseJsonContent,
+  validateImportRows,
+  chunkArray,
+  type ParsedRow,
+} from '@/lib/csvImport';
 
-interface ParsedRow {
-  [key: string]: string;
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) return err.message;
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'message' in err &&
+    typeof (err as { message: unknown }).message === 'string'
+  ) {
+    return (err as { message: string }).message;
+  }
+  return fallback;
 }
 
 export function DataUploadPage() {
@@ -28,6 +48,7 @@ export function DataUploadPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState<'idle' | 'validating' | 'validated' | 'importing' | 'imported' | 'error'>('idle');
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
+  const [importedCount, setImportedCount] = useState<number>(0);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -43,63 +64,58 @@ export function DataUploadPage() {
     'wind_direction',
   ];
 
+  const validationSummary = useMemo(
+    () => validateImportRows(rows, columnMapping),
+    [rows, columnMapping],
+  );
+
   const handleFile = (f: File) => {
     setFile(f);
     setStatus('validating');
     setErrors([]);
     setRows([]);
     setColumns([]);
+    setImportedCount(0);
+
+    if (f.size > MAX_FILE_SIZE_BYTES) {
+      const sizeMb = (f.size / (1024 * 1024)).toFixed(2);
+      setErrors([`File size (${sizeMb} MB) exceeds the maximum limit of 5 MB.`]);
+      setStatus('error');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const content = e.target?.result as string;
-      if (f.name.endsWith('.json')) {
-        try {
-          const data = JSON.parse(content);
-          const arr = Array.isArray(data) ? data : [data];
-          if (arr.length > 0) {
-            const cols = Object.keys(arr[0]);
-            setColumns(cols);
-            setRows(arr.slice(0, 100));
-            setColumnMapping({});
-            cols.forEach((c) => {
-              const match = EXPECTED_COLUMNS.find((ec) => ec.toLowerCase() === c.toLowerCase());
-              if (match) setColumnMapping((prev) => ({ ...prev, [c]: match }));
-            });
-            setStatus('validated');
-          } else {
-            setErrors(['JSON file is empty or not an array.']);
-            setStatus('error');
-          }
-        } catch {
-          setErrors(['Invalid JSON format.']);
-          setStatus('error');
-        }
-      } else {
-        // CSV
-        const lines = content.split('\n').filter((l) => l.trim());
-        if (lines.length < 2) {
-          setErrors(['CSV file must have a header row and at least one data row.']);
-          setStatus('error');
-          return;
-        }
-        const cols = lines[0].split(',').map((c) => c.trim());
-        setColumns(cols);
-        const parsed: ParsedRow[] = [];
-        for (let i = 1; i < Math.min(lines.length, 101); i++) {
-          const values = lines[i].split(',').map((v) => v.trim());
-          const row: ParsedRow = {};
-          cols.forEach((c, j) => { row[c] = values[j] ?? ''; });
-          parsed.push(row);
-        }
-        setRows(parsed);
-        setColumnMapping({});
-        cols.forEach((c) => {
-          const match = EXPECTED_COLUMNS.find((ec) => ec.toLowerCase() === c.toLowerCase());
-          if (match) setColumnMapping((prev) => ({ ...prev, [c]: match }));
-        });
-        setStatus('validated');
+      const content = e.target?.result;
+      if (typeof content !== 'string') {
+        setErrors(['Failed to read file contents.']);
+        setStatus('error');
+        return;
       }
+
+      const isJson = f.name.toLowerCase().endsWith('.json');
+      const parsed = isJson ? parseJsonContent(content) : parseCsvContent(content);
+
+      if (parsed.errors.length > 0) {
+        setErrors(parsed.errors);
+        setStatus('error');
+        return;
+      }
+
+      setColumns(parsed.columns);
+      setRows(parsed.rows);
+
+      const initialMapping: Record<string, string> = {};
+      parsed.columns.forEach((c) => {
+        const match = EXPECTED_COLUMNS.find((ec) => ec.toLowerCase() === c.toLowerCase());
+        if (match) initialMapping[c] = match;
+      });
+      setColumnMapping(initialMapping);
+      setStatus('validated');
+    };
+    reader.onerror = () => {
+      setErrors(['Failed to read file.']);
+      setStatus('error');
     };
     reader.readAsText(f);
   };
@@ -108,7 +124,7 @@ export function DataUploadPage() {
     e.preventDefault();
     setDragOver(false);
     const f = e.dataTransfer.files[0];
-    if (f && (f.name.endsWith('.csv') || f.name.endsWith('.json'))) {
+    if (f && (f.name.toLowerCase().endsWith('.csv') || f.name.toLowerCase().endsWith('.json'))) {
       handleFile(f);
     } else {
       setErrors(['Please upload a CSV or JSON file.']);
@@ -118,54 +134,69 @@ export function DataUploadPage() {
 
   const handleImport = async () => {
     if (!user) return;
+    if (validationSummary.validRows.length === 0) {
+      setErrors(['No valid rows to import. Please check your column mapping and row data.']);
+      setStatus('error');
+      return;
+    }
+
     setStatus('importing');
+    setErrors([]);
+    let datasetId: string | null = null;
+
     try {
       if (user.id.startsWith('guest-')) {
         // Guest demo session: simulate import without hitting Postgres foreign key constraint
         await new Promise((res) => setTimeout(res, 500));
+        setImportedCount(validationSummary.validRows.length);
         setStatus('imported');
         return;
       }
 
-      // Save dataset metadata
-      const { error: metaError } = await supabase.from('uploaded_datasets').insert({
-        user_id: user.id,
-        filename: file?.name ?? 'unknown',
-        file_type: file?.name.endsWith('.json') ? 'json' : 'csv',
-        file_size: file?.size ?? null,
-        row_count: rows.length,
-        columns,
-        column_mapping: columnMapping,
-        status: 'imported',
-        description: 'User-uploaded environmental dataset',
-      });
+      // Save dataset metadata as 'validated' first; mark 'imported' only after all batches succeed
+      const { data: insertedDataset, error: metaError } = await supabase
+        .from('uploaded_datasets')
+        .insert({
+          user_id: user.id,
+          filename: file?.name ?? 'unknown',
+          file_type: file?.name.toLowerCase().endsWith('.json') ? 'json' : 'csv',
+          file_size: file?.size ?? null,
+          row_count: validationSummary.validRows.length,
+          columns,
+          column_mapping: columnMapping,
+          status: 'validated',
+          description: 'User-uploaded environmental dataset',
+        })
+        .select('id')
+        .single();
 
       if (metaError) throw metaError;
+      datasetId = insertedDataset.id;
 
-      // Insert observations based on mapping
-      const mapped = rows.map((row) => {
-        const get = (field: string) => {
-          const col = Object.entries(columnMapping).find(([, v]) => v === field)?.[0];
-          return col ? row[col] : '';
-        };
-        return {
-          location_name: 'User Upload',
-          latitude: parseFloat(get('latitude')) || 0,
-          longitude: parseFloat(get('longitude')) || 0,
-          methane_index: parseFloat(get('methane')) || 0,
-          methane_unit: 'ppb',
-          data_source: 'user_uploaded',
-          observed_at: get('timestamp') || new Date().toISOString(),
-        };
-      });
-
-      if (mapped.length > 0) {
-        await supabase.from('methane_observations').insert(mapped);
+      // Insert valid observations in batches of 500
+      const batches = chunkArray(validationSummary.validRows, IMPORT_BATCH_SIZE);
+      for (const batch of batches) {
+        const { error: batchError } = await supabase.from('methane_observations').insert(batch);
+        if (batchError) throw batchError;
       }
 
+      const { error: statusUpdateError } = await supabase
+        .from('uploaded_datasets')
+        .update({ status: 'imported' })
+        .eq('id', datasetId);
+
+      if (statusUpdateError) throw statusUpdateError;
+
+      setImportedCount(validationSummary.validRows.length);
       setStatus('imported');
     } catch (err) {
-      setErrors([err instanceof Error ? err.message : 'Import failed.']);
+      if (datasetId) {
+        await supabase
+          .from('uploaded_datasets')
+          .update({ status: 'error' })
+          .eq('id', datasetId);
+      }
+      setErrors([getErrorMessage(err, 'Import failed.')]);
       setStatus('error');
     }
   };
@@ -204,6 +235,7 @@ export function DataUploadPage() {
     setErrors([]);
     setStatus('idle');
     setColumnMapping({});
+    setImportedCount(0);
   };
 
   return (
@@ -239,7 +271,9 @@ export function DataUploadPage() {
               <Upload className="w-7 h-7 text-[var(--color-primary-text)]" strokeWidth={1.75} />
             </div>
             <p className="font-semibold mb-1">Drop your file here or click to browse</p>
-            <p className="text-sm text-muted">Supports CSV and JSON files</p>
+            <p className="text-sm text-muted">
+              Supports CSV and JSON files (max 5 MB, {MAX_IMPORT_ROWS.toLocaleString()} rows)
+            </p>
           </div>
         </div>
       ) : null}
@@ -295,13 +329,49 @@ export function DataUploadPage() {
             </div>
           </div>
 
+          {/* Validation Summary */}
+          <div className="surface p-5 space-y-3">
+            <p className="kicker">Validation summary</p>
+            <div className="grid grid-cols-3 gap-3 text-sm">
+              <div className="p-3 rounded-lg bg-[var(--color-surface-2)]">
+                <p className="text-xs text-muted">Total rows</p>
+                <p className="font-semibold text-base">{validationSummary.totalRows.toLocaleString()}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[var(--color-surface-2)]">
+                <p className="text-xs text-muted">Valid rows</p>
+                <p className="font-semibold text-base text-success-500">
+                  {validationSummary.validRows.length.toLocaleString()}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-[var(--color-surface-2)]">
+                <p className="text-xs text-muted">Skipped rows</p>
+                <p className="font-semibold text-base text-error-500">
+                  {validationSummary.skippedCount.toLocaleString()}
+                </p>
+              </div>
+            </div>
+            {validationSummary.skipReasons.length > 0 && (
+              <div className="text-xs text-muted space-y-1 pt-1">
+                <p className="font-medium text-secondary">
+                  First {validationSummary.skipReasons.length} skip reason
+                  {validationSummary.skipReasons.length === 1 ? '' : 's'}:
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {validationSummary.skipReasons.map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
           {/* Preview */}
           <div className="surface p-5">
             <p className="kicker mb-1.5">Step 3 — Preview</p>
             <p className="text-[13px] text-secondary flex items-center gap-2 mb-3">
-              Data preview (first 10 rows)
+              Data preview (first {Math.min(rows.length, PREVIEW_ROW_LIMIT)} of {rows.length.toLocaleString()} rows)
             </p>
-            <div className="overflow-x-auto scrollbar-thin">
+            <div className="overflow-auto max-h-80 scrollbar-thin">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-[var(--color-border)]">
@@ -311,7 +381,7 @@ export function DataUploadPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice(0, 10).map((row, i) => (
+                  {rows.slice(0, PREVIEW_ROW_LIMIT).map((row, i) => (
                     <tr key={i} className="border-b border-[var(--color-border)]">
                       {columns.map((c) => (
                         <td key={c} className="p-2 whitespace-nowrap text-muted">{row[c]}</td>
@@ -323,8 +393,13 @@ export function DataUploadPage() {
             </div>
           </div>
 
-          <button onClick={handleImport} className="btn-primary w-full py-3 flex items-center justify-center gap-2">
-            <CheckCircle className="w-5 h-5" /> Import Dataset
+          <button
+            onClick={handleImport}
+            disabled={validationSummary.validRows.length === 0}
+            className="btn-primary w-full py-3 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <CheckCircle className="w-5 h-5" /> Import {validationSummary.validRows.length.toLocaleString()} Valid Row
+            {validationSummary.validRows.length === 1 ? '' : 's'}
           </button>
         </>
       )}
@@ -340,7 +415,9 @@ export function DataUploadPage() {
         <div className="surface p-8 text-center">
           <CheckCircle className="w-12 h-12 text-success-500 mx-auto mb-3" />
           <h3 className="font-semibold text-lg mb-1">Import Successful!</h3>
-          <p className="text-sm text-muted mb-4">{rows.length} rows imported and available for analysis.</p>
+          <p className="text-sm text-muted mb-4">
+            {importedCount.toLocaleString()} valid row{importedCount === 1 ? '' : 's'} imported and available for analysis.
+          </p>
           <button onClick={reset} className="btn-secondary">Upload Another File</button>
         </div>
       )}
