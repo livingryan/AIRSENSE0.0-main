@@ -121,18 +121,24 @@ export function SettingsPage() {
             <label className="text-sm font-medium mb-2 block">Theme</label>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { value: 'light', label: 'Light', icon: Sun },
-                { value: 'dark', label: 'Dark', icon: Moon },
-                { value: 'system', label: 'System', icon: Monitor },
+                { value: 'light', label: 'Stone Light', icon: Sun, swatch: 'bg-[#EAE9E2] border-[#AFAEA2]' },
+                { value: 'dark', label: 'Navy Dark', icon: Moon, swatch: 'bg-[#1B1E4A] border-[#AFAEA2]' },
+                { value: 'system', label: 'System', icon: Monitor, swatch: 'bg-gradient-to-r from-[#EAE9E2] to-[#1B1E4A] border-[#AFAEA2]' },
               ] as const).map((opt) => {
                 const Icon = opt.icon;
+                const active = theme === opt.value;
                 return (
                   <button
                     key={opt.value}
                     onClick={() => { setTheme(opt.value as ThemeMode); handleSavePrefs({ theme: opt.value as ThemeMode }); }}
-                    className={`p-3 rounded-lg border flex flex-col items-center gap-1 transition-colors ${theme === opt.value ? 'border-primary-500 bg-primary-500/10 text-primary-500' : 'border-[var(--color-border)] hover:bg-[var(--color-surface-2)]'}`}
+                    className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-text)] ${
+                      active
+                        ? 'border-[var(--color-primary-bg)] bg-[var(--color-primary-soft)] text-[var(--color-primary-text)] shadow-sm'
+                        : 'border-[var(--color-border)] hover:bg-[var(--color-surface-2)]'
+                    }`}
                   >
-                    <Icon className="w-5 h-5" />
+                    <span className={`w-8 h-4 rounded-md border ${opt.swatch}`} aria-hidden="true" />
+                    <Icon className="w-4 h-4" strokeWidth={1.75} />
                     <span className="text-xs font-medium">{opt.label}</span>
                   </button>
                 );
@@ -160,34 +166,54 @@ export function SettingsPage() {
       <div className="surface p-5">
         <p className="kicker mb-4">Notifications</p>
         <div className="space-y-3">
-          <label className="flex items-center justify-between p-3 surface-2 rounded-lg cursor-pointer">
+          <div className="flex items-center justify-between p-3 surface-2 rounded-xl border border-[var(--color-border)]/60">
             <div>
               <p className="text-sm font-medium">Push Notifications</p>
               <p className="text-xs text-muted">Receive in-app alerts for environmental events</p>
             </div>
-            <input
-              type="checkbox"
-              checked={prefs?.notification_enabled ?? true}
-              onChange={(e) => handleSavePrefs({ notification_enabled: e.target.checked })}
-              className="rounded border-[var(--color-border)] text-primary-500"
-            />
-          </label>
-          <label className="flex items-center justify-between p-3 surface-2 rounded-lg cursor-pointer">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs?.notification_enabled ?? true}
+              aria-label="Toggle push notifications"
+              onClick={() => handleSavePrefs({ notification_enabled: !(prefs?.notification_enabled ?? true) })}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-text)] ${
+                (prefs?.notification_enabled ?? true) ? 'bg-[var(--color-primary-bg)]' : 'bg-[var(--color-border-strong)]'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  (prefs?.notification_enabled ?? true) ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+          <div className="flex items-center justify-between p-3 surface-2 rounded-xl border border-[var(--color-border)]/60">
             <div>
               <p className="text-sm font-medium">Email Alerts</p>
               <p className="text-xs text-muted">Receive email notifications for critical alerts</p>
             </div>
-            <input
-              type="checkbox"
-              checked={prefs?.email_alerts ?? true}
-              onChange={(e) => handleSavePrefs({ email_alerts: e.target.checked })}
-              className="rounded border-[var(--color-border)] text-primary-500"
-            />
-          </label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs?.email_alerts ?? true}
+              aria-label="Toggle email alerts"
+              onClick={() => handleSavePrefs({ email_alerts: !(prefs?.email_alerts ?? true) })}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-text)] ${
+                (prefs?.email_alerts ?? true) ? 'bg-[var(--color-primary-bg)]' : 'bg-[var(--color-border-strong)]'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  (prefs?.email_alerts ?? true) ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
           <div className="p-3 surface-2 rounded-lg">
             <label className="text-sm font-medium mb-2 block">Alert Severity Filter</label>
             <p className="text-xs text-muted mb-2">Show alerts at or above this severity level</p>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(['low', 'medium', 'high', 'critical'] as const).map((sev) => (
                 <button
                   key={sev}
@@ -213,7 +239,7 @@ export function SettingsPage() {
             { name: 'AQI API', status: 'Not connected — falling back to reference data', color: 'text-amber-500' },
             { name: 'AI Model', status: 'Rule-based v1', color: 'text-info-500' },
           ].map((src) => (
-            <div key={src.name} className="flex items-center justify-between p-3 surface-2 rounded-lg">
+            <div key={src.name} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 p-3 surface-2 rounded-lg">
               <span className="text-sm font-medium">{src.name}</span>
               <span className={`text-xs ${src.color}`}>{src.status}</span>
             </div>

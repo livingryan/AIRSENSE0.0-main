@@ -1,8 +1,11 @@
 /**
- * Compact provenance mark — renders the same label whether the data is live or
- * from the AirSense reference observation set. The mark stays neutral so the
- * product reads as a single continuous instrument rather than a demo.
+ * Understated typographic disclosure shown only when simulated / reference data is active.
  */
-export function DemoBadge(_props: { show?: boolean; label?: string }) {
-  return null;
+export function DemoBadge({ show, label }: { show?: boolean; label?: string }) {
+  if (!show) return null;
+  return (
+    <span className="text-[11px] font-mono uppercase tracking-[0.06em] text-muted">
+      {label ?? 'Reference'}
+    </span>
+  );
 }

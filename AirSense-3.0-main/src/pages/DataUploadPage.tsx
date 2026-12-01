@@ -256,7 +256,11 @@ export function DataUploadPage() {
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`surface p-12 border-2 border-dashed cursor-pointer transition-colors ${dragOver ? 'border-primary-500 bg-[var(--color-primary-soft)]' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'}`}
+          className={`surface rounded-2xl p-12 border-2 border-dashed cursor-pointer transition-all duration-200 ${
+            dragOver
+              ? 'border-[var(--color-primary-bg)] bg-[var(--color-primary-soft)]'
+              : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
+          }`}
         >
           <input
             ref={fileInputRef}
@@ -309,11 +313,11 @@ export function DataUploadPage() {
           <div className="surface p-5">
             <p className="kicker mb-1.5">Step 2 — Column mapping</p>
             <p className="text-[13px] text-secondary mb-4">Map your dataset columns to AirSense fields. Auto-detected columns are pre-filled.</p>
-            <div className="space-y-2">
+            <div className="space-y-3 sm:space-y-2">
               {columns.map((col) => (
-                <div key={col} className="flex items-center gap-3">
-                  <span className="text-sm font-medium w-1/3 truncate">{col}</span>
-                  <ArrowRight className="w-4 h-4 text-muted flex-shrink-0" />
+                <div key={col} className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+                  <span className="text-sm font-medium sm:w-1/3 truncate">{col}</span>
+                  <ArrowRight className="w-4 h-4 text-muted flex-shrink-0 hidden sm:block" />
                   <select
                     value={columnMapping[col] ?? ''}
                     onChange={(e) => setColumnMapping({ ...columnMapping, [col]: e.target.value })}
@@ -332,7 +336,7 @@ export function DataUploadPage() {
           {/* Validation Summary */}
           <div className="surface p-5 space-y-3">
             <p className="kicker">Validation summary</p>
-            <div className="grid grid-cols-3 gap-3 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="p-3 rounded-lg bg-[var(--color-surface-2)]">
                 <p className="text-xs text-muted">Total rows</p>
                 <p className="font-semibold text-base">{validationSummary.totalRows.toLocaleString()}</p>
@@ -405,9 +409,12 @@ export function DataUploadPage() {
       )}
 
       {status === 'importing' && (
-        <div className="surface p-8 text-center">
-          <div className="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-sm text-muted">Importing data...</p>
+        <div className="surface rounded-2xl p-8 text-center space-y-4">
+          <div className="animate-spin w-8 h-8 border-2 border-[var(--color-primary-bg)] border-t-transparent rounded-full mx-auto" />
+          <p className="text-sm font-medium">Validating and importing batch…</p>
+          <div className="max-w-xs mx-auto h-1.5 rounded-full bg-[var(--color-surface-2)] overflow-hidden">
+            <div className="h-full w-2/3 rounded-full bg-[var(--color-primary-bg)] animate-pulse" />
+          </div>
         </div>
       )}
 

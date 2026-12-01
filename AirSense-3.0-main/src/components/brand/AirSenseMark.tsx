@@ -49,18 +49,18 @@ export function AirSenseLogo({ size = 'md', region = true, onClick, mark: Mark =
       onClick={onClick}
     >
       <span
-        className={`grid place-items-center rounded-lg bg-gradient-to-br from-[var(--color-primary-bg)] via-[var(--color-primary-text)] to-[var(--color-primary-bg)] text-white shadow-[0_2px_10px_rgba(124,156,197,0.25)] transition-transform duration-200 group-hover:scale-105 ${
+        className={`grid place-items-center rounded-[5px] bg-[var(--color-danger)] text-white transition-transform duration-200 group-hover:scale-[1.03] ${
           isSm ? 'w-7 h-7' : 'w-8 h-8'
         }`}
       >
         <Mark className={isSm ? 'w-4 h-4' : 'w-[18px] h-[18px]'} />
       </span>
       <span className="flex items-baseline gap-2">
-        <span className={`font-display font-bold tracking-tight bg-gradient-to-r from-[var(--color-text)] to-[var(--color-text-secondary)] bg-clip-text ${isSm ? 'text-sm' : 'text-[15px]'}`}>
+        <span className={`font-sans font-semibold tracking-[0.14em] uppercase text-[var(--color-text)] ${isSm ? 'text-[11px]' : 'text-[12px]'}`}>
           AirSense
         </span>
         {region && (
-          <span className="mono-label uppercase text-[10px] px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400 font-semibold hidden sm:inline">India</span>
+          <span className="mono-label uppercase text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary-text)] font-semibold hidden sm:inline">India</span>
         )}
       </span>
     </span>

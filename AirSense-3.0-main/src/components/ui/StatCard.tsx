@@ -1,18 +1,24 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { SpotlightCard } from '@/components/ui/SpotlightCard';
+import { NumberTicker } from '@/components/ui/NumberTicker';
 
 export type MetricTone = 'neutral' | 'green' | 'yellow' | 'orange' | 'red' | 'blue';
 
 interface StatCardProps {
   label: string;
-  value: string | number;
+  value: string | number | null | undefined;
   unit?: string;
+  decimals?: number;
+  prefix?: string;
   trend?: 'up' | 'down' | 'stable';
   trendLabel?: string;
   tone?: MetricTone;
   subtitle?: string;
+  footer?: ReactNode;
   icon?: ReactNode;
   className?: string;
+  animateValue?: boolean;
 }
 
 const toneStyles: Record<
@@ -20,135 +26,125 @@ const toneStyles: Record<
   {
     valueColor: string;
     dotBg: string;
-    iconBg: string;
     iconColor: string;
-    borderTop: string;
-    glow: string;
   }
 > = {
   neutral: {
     valueColor: 'text-[var(--color-text)]',
-    dotBg: 'bg-slate-400',
-    iconBg: 'bg-slate-100 dark:bg-slate-800/80',
-    iconColor: 'text-slate-600 dark:text-slate-300',
-    borderTop: 'from-slate-300 to-slate-400 dark:from-slate-700 dark:to-slate-600',
-    glow: '',
+    dotBg: 'bg-[var(--color-text-muted)]',
+    iconColor: 'text-[var(--color-text-secondary)]',
   },
   green: {
-    valueColor: 'text-[var(--color-primary-bg)] dark:text-[var(--color-primary-bg)]',
-    dotBg: 'bg-[var(--color-primary-bg)]',
-    iconBg: 'bg-[var(--color-primary-bg)]/10 dark:bg-[var(--color-primary-bg)]/20 border border-[var(--color-primary-bg)]/20 dark:border-[var(--color-primary-bg)]/30',
-    iconColor: 'text-[var(--color-primary-bg)] dark:text-[var(--color-primary-bg)]',
-    borderTop: 'from-[var(--color-primary-bg)] to-[var(--color-primary-text)]',
-    glow: 'group-hover:shadow-[0_12px_28px_-6px_rgba(124,156,197,0.12)]',
+    valueColor: 'text-[var(--color-good-text)]',
+    dotBg: 'bg-[var(--color-good)]',
+    iconColor: 'text-[var(--color-good-text)]',
   },
   yellow: {
-    valueColor: 'text-amber-600 dark:text-amber-400',
-    dotBg: 'bg-amber-500',
-    iconBg: 'bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-800/40',
-    iconColor: 'text-amber-600 dark:text-amber-400',
-    borderTop: 'from-amber-400 to-yellow-500',
-    glow: 'group-hover:shadow-[0_12px_28px_-6px_rgba(245,158,11,0.18)]',
+    valueColor: 'text-[var(--color-moderate-text)]',
+    dotBg: 'bg-[var(--color-moderate)]',
+    iconColor: 'text-[var(--color-moderate-text)]',
   },
   orange: {
-    valueColor: 'text-orange-600 dark:text-orange-400',
-    dotBg: 'bg-orange-500',
-    iconBg: 'bg-orange-50 dark:bg-orange-950/60 border border-orange-100 dark:border-orange-800/40',
-    iconColor: 'text-orange-600 dark:text-orange-400',
-    borderTop: 'from-orange-400 to-amber-500',
-    glow: 'group-hover:shadow-[0_12px_28px_-6px_rgba(249,115,22,0.18)]',
+    valueColor: 'text-[var(--color-warning-text)]',
+    dotBg: 'bg-[var(--color-warning)]',
+    iconColor: 'text-[var(--color-warning-text)]',
   },
   red: {
-    valueColor: 'text-rose-600 dark:text-rose-400',
-    dotBg: 'bg-rose-500',
-    iconBg: 'bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-800/40',
-    iconColor: 'text-rose-600 dark:text-rose-400',
-    borderTop: 'from-rose-500 to-red-600',
-    glow: 'group-hover:shadow-[0_12px_28px_-6px_rgba(244,63,94,0.18)]',
+    valueColor: 'text-[var(--color-critical-text)]',
+    dotBg: 'bg-[var(--color-critical)]',
+    iconColor: 'text-[var(--color-critical-text)]',
   },
   blue: {
-    valueColor: 'text-[var(--color-primary-bg)] dark:text-[var(--color-primary-bg)]',
+    valueColor: 'text-[var(--color-primary-text)]',
     dotBg: 'bg-[var(--color-primary-bg)]',
-    iconBg: 'bg-[var(--color-primary-bg)]/10 dark:bg-[var(--color-primary-bg)]/20 border border-[var(--color-primary-bg)]/20 dark:border-[var(--color-primary-bg)]/30',
-    iconColor: 'text-[var(--color-primary-bg)] dark:text-[var(--color-primary-bg)]',
-    borderTop: 'from-[var(--color-primary-bg)] to-[var(--color-primary-text)]',
-    glow: 'group-hover:shadow-[0_12px_28px_-6px_rgba(124,156,197,0.12)]',
+    iconColor: 'text-[var(--color-primary-text)]',
   },
 };
 
 /**
- * Modern, fresh StatCard:
- * Visual icon badge, glowing top accent bar, hover elevation, and clean metadata.
+ * Minimal telemetry KPI card with AA-verified semantic tokens and tabular numeric roll-up.
  */
 export function StatCard({
   label,
   value,
   unit,
+  decimals,
+  prefix = '',
   trend,
   trendLabel,
   tone = 'neutral',
   subtitle,
+  footer,
   icon,
   className = '',
+  animateValue = true,
 }: StatCardProps) {
   const TrendIcon = trend === 'up' ? TrendingUp : trend === 'down' ? TrendingDown : Minus;
-  
-  // For environmental data: rising values mean worsening conditions
+
   const trendPillClass =
     trend === 'up'
-      ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/40'
+      ? 'text-[var(--color-critical-text)] bg-rose-500/10 border border-rose-500/25'
       : trend === 'down'
-        ? 'text-slate-600 bg-slate-50 dark:bg-slate-800 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/40'
-        : 'text-slate-600 bg-slate-50 dark:bg-slate-800 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/40';
+        ? 'text-[var(--color-good-text)] bg-emerald-500/10 border border-emerald-500/25'
+        : 'text-[var(--color-text-secondary)] bg-[var(--color-surface-2)] border border-[var(--color-border)]';
 
   const style = toneStyles[tone];
 
   return (
-    <div
-      className={`group relative flex flex-col p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-sky-500/30 transition-all duration-300 ease-out overflow-hidden ${style.glow} ${className}`}
+    <SpotlightCard
+      className={`group flex flex-col p-4 rounded-lg hover:border-[var(--color-border-strong)] ${className}`}
     >
-      {/* Top subtle accent gradient bar */}
-      <div
-        className={`absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r ${style.borderTop} opacity-85 group-hover:h-1 transition-all duration-300`}
-      />
-
-      {/* Header: Icon + Label, Trend pill */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Header: Label + subtle semantic marker, Trend pill */}
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
           {icon ? (
-            <div className={`p-2 rounded-xl ${style.iconBg} ${style.iconColor} transition-transform duration-300 group-hover:scale-110 flex-shrink-0 shadow-sm`}>
-              {icon}
-            </div>
+            <span className={`${style.iconColor} flex-shrink-0`}>{icon}</span>
           ) : (
-            <span className={`w-2 h-2 rounded-full ${style.dotBg} animate-pulse flex-shrink-0`} />
+            <span className={`w-2 h-2 rounded-full ${style.dotBg} flex-shrink-0`} aria-hidden="true" />
           )}
-          <span className="kicker !text-[11px] font-semibold tracking-wider text-muted group-hover:text-[var(--color-text)] transition-colors truncate">
+          <span className="kicker !text-[10.5px] font-semibold tracking-wider text-muted group-hover:text-[var(--color-text)] transition-colors truncate">
             {label}
           </span>
         </div>
 
         {trend && (
-          <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${trendPillClass}`}>
-            <TrendIcon className="w-3 h-3" />
+          <span className={`inline-flex items-center gap-1 text-[11px] font-mono font-medium px-2 py-0.5 rounded-[4px] flex-shrink-0 ${trendPillClass}`}>
+            <TrendIcon className="w-3 h-3" aria-hidden="true" />
             {trendLabel}
           </span>
         )}
       </div>
 
       {/* Value */}
-      <div className="flex items-baseline gap-1.5 my-1">
-        <span className={`metric-value text-[28px] sm:text-[32px] font-bold tracking-tight leading-none ${style.valueColor}`}>
-          {value}
+      <div className="flex items-baseline gap-1.5 my-0.5">
+        <span className={`metric-value text-2xl sm:text-[26px] font-semibold tracking-tight leading-none ${style.valueColor}`}>
+          {animateValue ? (
+            <NumberTicker value={value} decimals={decimals} prefix={prefix} />
+          ) : (
+            <>
+              {prefix}
+              {value ?? '—'}
+            </>
+          )}
         </span>
-        {unit && <span className="text-xs text-muted font-medium ml-0.5">{unit}</span>}
+        {unit && value !== null && value !== undefined && value !== '—' && (
+          <span className="text-xs text-muted font-mono font-medium ml-0.5">{unit}</span>
+        )}
       </div>
 
       {/* Context Subtitle */}
       {subtitle && (
-        <p className="text-[12px] text-muted mt-2 truncate flex items-center gap-1">
+        <p className="text-[12px] text-muted mt-2 flex items-center gap-1">
           {subtitle}
         </p>
       )}
-    </div>
+
+      {/* Optional Footer */}
+      {footer && (
+        <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between text-[11px] text-muted font-mono">
+          {footer}
+        </div>
+      )}
+    </SpotlightCard>
   );
 }

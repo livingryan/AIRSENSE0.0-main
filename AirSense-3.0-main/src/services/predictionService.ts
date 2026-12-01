@@ -23,15 +23,17 @@ class PredictionService {
       if (recent.length && earlier.length) {
         const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
         const earlierAvg = earlier.reduce((a, b) => a + b, 0) / earlier.length;
-        const change = (recentAvg - earlierAvg) / earlierAvg;
-        if (change > 0.1) {
-          trendScore += 20;
-          factors.push(`Recent methane readings increased by ${Math.round(change * 100)}% compared to the prior period`);
-        } else if (change < -0.1) {
-          trendScore -= 15;
-          factors.push(`Recent methane readings decreased by ${Math.round(Math.abs(change) * 100)}%`);
-        } else {
-          factors.push('Methane readings have been relatively stable');
+        if (earlierAvg !== 0) {
+          const change = (recentAvg - earlierAvg) / earlierAvg;
+          if (change > 0.1) {
+            trendScore += 20;
+            factors.push(`Recent methane readings increased by ${Math.round(change * 100)}% compared to the prior period`);
+          } else if (change < -0.1) {
+            trendScore -= 15;
+            factors.push(`Recent methane readings decreased by ${Math.round(Math.abs(change) * 100)}%`);
+          } else {
+            factors.push('Methane readings have been relatively stable');
+          }
         }
       }
     }

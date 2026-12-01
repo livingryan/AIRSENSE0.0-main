@@ -7,6 +7,7 @@ import type { Hotspot, AqiObservation, WeatherObservation, AIAnalysisResult } fr
 import { SOURCE_TYPE_LABELS, RISK_COLORS, SOURCE_CONTEXTS } from '@/data/indiaData';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
+import { DemoBadge } from '@/components/ui/DemoBadge';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBar } from '@/components/ui/ConfidenceBar';
@@ -18,7 +19,9 @@ export function SourceAnalysisPage() {
   const [aqiData, setAqiData] = useState<AqiObservation[]>([]);
   const [weatherData, setWeatherData] = useState<WeatherObservation[]>([]);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
+  const [hoveredSource, setHoveredSource] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AIAnalysisResult | null>(null);
+  const [demoFlags, setDemoFlags] = useState({ hotspots: false, aqi: false, weather: false });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,6 +34,7 @@ export function SourceAnalysisPage() {
       setHotspots(hsRes.data);
       setAqiData(aqiRes.data);
       setWeatherData(wxRes.data);
+      setDemoFlags({ hotspots: hsRes.isDemo, aqi: aqiRes.isDemo, weather: wxRes.isDemo });
       setSelectedHotspot(hsRes.data[0] ?? null);
       setLoading(false);
     }
@@ -52,6 +56,9 @@ export function SourceAnalysisPage() {
 
   const sources = analysis?.probableSources ?? [];
   const maxProb = Math.max(...sources.map((s) => s.probability), 1);
+  const isAnyDemo = demoFlags.hotspots || demoFlags.aqi || demoFlags.weather;
+  const hasLiveWeatherOrAqi = !demoFlags.aqi || !demoFlags.weather;
+  const demoLabel = demoFlags.hotspots && hasLiveWeatherOrAqi ? 'CH₄ catalog' : undefined;
 
   return (
     <div className="max-w-7xl mx-auto space-y-5">
@@ -59,12 +66,37 @@ export function SourceAnalysisPage() {
         title="Source analysis"
         description="Probable methane emission source attribution for each hotspot"
         meta={<MetaLine>Rule-based model v1</MetaLine>}
+        actions={<DemoBadge show={isAnyDemo} label={demoLabel} />}
       />
+
+      {/* Mobile swipeable hotspot selector (< lg) */}
+      {hotspots.length > 0 && (
+        <div className="flex lg:hidden items-center gap-2 overflow-x-auto scrollbar-none pb-1 -mx-1 px-1">
+          {hotspots.map((h) => {
+            const active = selectedHotspot?.id === h.id;
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setSelectedHotspot(h)}
+                className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                  active
+                    ? 'border-[var(--color-primary-bg)] bg-[var(--color-primary-soft)] text-[var(--color-primary-text)] font-semibold'
+                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-secondary'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: RISK_COLORS[h.risk_level] }} />
+                <span>{h.name.split(',')[0]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Hotspot selector */}
-        <Panel flush title="Hotspots" className="self-start">
-          <ul className="max-h-[520px] overflow-y-auto scrollbar-thin py-1">
+        <Panel flush title="Hotspots" className="order-2 lg:order-1 self-start">
+          <ul className="max-h-[280px] lg:max-h-[520px] overflow-y-auto scrollbar-thin py-1">
             {hotspots.map((h) => {
               const isActive = selectedHotspot?.id === h.id;
               return (
@@ -90,8 +122,8 @@ export function SourceAnalysisPage() {
           </ul>
         </Panel>
 
-        {/* Analysis */}
-        <div className="lg:col-span-2 space-y-4">
+        {/* Analysis — first on mobile */}
+        <div className="order-1 lg:order-2 lg:col-span-2 space-y-4">
           {selectedHotspot && analysis ? (
             <>
               <Panel className="animate-fade-up">
@@ -117,7 +149,15 @@ export function SourceAnalysisPage() {
                     const context = SOURCE_CONTEXTS[s.source as keyof typeof SOURCE_CONTEXTS];
                     const contextText = Array.isArray(context) ? context[0] : context;
                     return (
-                      <li key={s.source}>
+                      <li
+                        key={s.source}
+                        onMouseEnter={() => setHoveredSource(s.source)}
+                        onMouseLeave={() => setHoveredSource(null)}
+                        className="transition-opacity duration-200"
+                        style={{
+                          opacity: hoveredSource && hoveredSource !== s.source ? 0.42 : 1,
+                        }}
+                      >
                         <div className="flex items-baseline justify-between mb-1.5">
                           <span className={`text-[13px] ${i === 0 ? 'font-medium' : 'text-secondary'}`}>
                             {SOURCE_TYPE_LABELS[s.source]}
@@ -155,7 +195,7 @@ export function SourceAnalysisPage() {
                 )}
               </Panel>
 
-              <Panel title="AI insights" className="animate-fade-up">
+              <Panel title="Attribution summary" className="animate-fade-up">
                 <ul className="space-y-2.5">
                   {analysis.insights.map((insight, i) => (
                     <li key={i} className="flex items-start gap-2.5 text-sm">
@@ -178,7 +218,12 @@ export function SourceAnalysisPage() {
 
               {/* Provenance footer */}
               <p className="text-xs text-muted px-1">
-                Model <span className="font-mono">{analysis?.modelVersion ?? 'rule-based-v1'}</span> · inputs: hotspot + AQI + weather · verified observations
+                Model <span className="font-mono">{analysis?.modelVersion ?? 'rule-based-v1'}</span> · inputs: hotspot + AQI + weather ·{' '}
+                {isAnyDemo
+                  ? demoFlags.hotspots && hasLiveWeatherOrAqi
+                    ? 'simulated methane hotspots + live Open-Meteo AQI/weather'
+                    : 'demo reference dataset'
+                  : 'verified observations'}
               </p>
             </>
           ) : (

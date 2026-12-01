@@ -94,12 +94,12 @@ export const SEVERITY_COLORS: Record<string, string> = {
 };
 
 export const AQI_CATEGORIES = [
-  { range: [0, 50], label: 'Good', color: 'var(--color-good)' },
-  { range: [51, 100], label: 'Satisfactory', color: 'var(--color-moderate)' },
-  { range: [101, 200], label: 'Moderate', color: 'var(--color-moderate)' },
-  { range: [201, 300], label: 'Poor', color: 'var(--color-critical)' },
-  { range: [301, 400], label: 'Very Poor', color: 'var(--color-critical)' },
-  { range: [401, 500], label: 'Severe', color: 'var(--color-severe)' },
+  { range: [0, 50], label: 'Good', color: 'var(--color-good)', textColor: 'var(--color-good-text)' },
+  { range: [51, 100], label: 'Satisfactory', color: 'var(--color-moderate)', textColor: 'var(--color-moderate-text)' },
+  { range: [101, 200], label: 'Moderate', color: 'var(--color-warning)', textColor: 'var(--color-warning-text)' },
+  { range: [201, 300], label: 'Poor', color: 'var(--color-critical)', textColor: 'var(--color-critical-text)' },
+  { range: [301, 400], label: 'Very Poor', color: 'var(--color-critical)', textColor: 'var(--color-critical-text)' },
+  { range: [401, 500], label: 'Severe', color: 'var(--color-severe)', textColor: 'var(--color-critical-text)' },
 ];
 
 export function getAqiCategory(aqi: number) {

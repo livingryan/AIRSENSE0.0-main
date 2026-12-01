@@ -40,7 +40,7 @@ export function ReportsPage() {
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [aqiData, setAqiData] = useState<AqiObservation[]>([]);
   const [weatherData, setWeatherData] = useState<WeatherObservation[]>([]);
-  const [isDemo, setIsDemo] = useState(false);
+  const [demoFlags, setDemoFlags] = useState({ hotspots: false, aqi: false, weather: false });
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(false);
@@ -61,7 +61,7 @@ export function ReportsPage() {
       setHotspots(hsRes.data);
       setAqiData(aqiRes.data);
       setWeatherData(wxRes.data);
-      setIsDemo(hsRes.isDemo);
+      setDemoFlags({ hotspots: hsRes.isDemo, aqi: aqiRes.isDemo, weather: wxRes.isDemo });
       setLoading(false);
 
       // Report history — Supabase first (per-user), localStorage as demo fallback
@@ -115,6 +115,21 @@ export function ReportsPage() {
   };
 
   if (loading) return <LoadingSpinner label="Loading report data..." />;
+
+  const isAnyDemo = demoFlags.hotspots || demoFlags.aqi || demoFlags.weather;
+  const hasLiveOpenMeteo = !demoFlags.aqi || !demoFlags.weather;
+  const demoLabel =
+    demoFlags.hotspots && hasLiveOpenMeteo ? 'CH₄ catalog' : undefined;
+  const dataSourceSummary = !isAnyDemo
+    ? 'Connected environmental sources'
+    : demoFlags.hotspots && hasLiveOpenMeteo
+      ? 'Open-Meteo (AQI & weather); AirSense reference dataset (methane hotspots)'
+      : 'AirSense reference dataset';
+
+  const methaneValues = hotspots
+    .map((h) => h.methane_index)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const peakMethane = methaneValues.length > 0 ? Math.max(...methaneValues) : null;
 
   const generateReport = async () => {
     setGenerating(true);
@@ -232,12 +247,12 @@ export function ReportsPage() {
         </div>
         <div class="section">
           <h2>2. Methane Overview</h2>
-          <p>Highest methane concentration: ${Math.max(...hotspots.map((h) => h.methane_index), 0)} ppb</p>
+          <p>Highest methane concentration: ${peakMethane !== null ? `${peakMethane} ppb` : 'N/A'}</p>
         </div>
         <div class="section">
           <h2>3. Hotspot Analysis</h2>
           <table><thead><tr><th>Code</th><th>Name</th><th>Methane (ppb)</th><th>Risk</th><th>Source</th></tr></thead><tbody>
-          ${hotspots.slice(0, 20).map((h) => `<tr><td>${h.hotspot_code}</td><td>${h.name}</td><td>${h.methane_index}</td><td>${h.risk_level}</td><td>${h.probable_source ?? 'unknown'}</td></tr>`).join('')}
+          ${hotspots.slice(0, 20).map((h) => `<tr><td>${h.hotspot_code}</td><td>${h.name}</td><td>${Number.isFinite(h.methane_index) ? h.methane_index : 'N/A'}</td><td>${h.risk_level}</td><td>${h.probable_source ?? 'unknown'}</td></tr>`).join('')}
           </tbody></table>
         </div>
         <div class="section">
@@ -249,12 +264,12 @@ export function ReportsPage() {
         <div class="section">
           <h2>5. Weather Conditions</h2>
           <table><thead><tr><th>City</th><th>Temp</th><th>Wind</th><th>Humidity</th></tr></thead><tbody>
-          ${weatherData.slice(0, 10).map((w) => `<tr><td>${w.city}</td><td>${w.temperature}°C</td><td>${w.wind_speed} km/h</td><td>${w.humidity}%</td></tr>`).join('')}
+          ${weatherData.slice(0, 10).map((w) => `<tr><td>${w.city}</td><td>${w.temperature != null ? `${w.temperature}°C` : 'N/A'}</td><td>${w.wind_speed != null ? `${w.wind_speed} km/h` : 'N/A'}</td><td>${w.humidity != null ? `${w.humidity}%` : 'N/A'}</td></tr>`).join('')}
           </tbody></table>
         </div>
         <div class="section">
           <h2>10. Data Sources</h2>
-          <p>${isDemo ? 'AirSense reference dataset' : 'Satellite observations, government datasets, weather and AQI APIs'}</p>
+          <p>${dataSourceSummary}</p>
         </div>
         <div class="disclaimer">
           AirSense India is an environmental monitoring and analytical platform. Methane measurements, source classifications,
@@ -290,7 +305,7 @@ export function ReportsPage() {
         title="Reports"
         description="Generate comprehensive environmental intelligence reports for any location"
         meta={<MetaLine>Print / PDF · CSV export</MetaLine>}
-        actions={<DemoBadge show={isDemo} />}
+        actions={<DemoBadge show={isAnyDemo} label={demoLabel} />}
       />
 
       {/* Report configuration */}
@@ -314,9 +329,9 @@ export function ReportsPage() {
           </div>
           <div>
             <label className="text-sm font-medium mb-1.5 block">Date Range</label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="input-field" />
-              <span className="text-muted">to</span>
+              <span className="text-muted text-xs sm:text-sm hidden sm:inline">to</span>
               <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="input-field" />
             </div>
           </div>
@@ -363,17 +378,17 @@ export function ReportsPage() {
             </div>
           </div>
 
-          <div className="flex gap-3">
-            <button onClick={printReport} className="btn-primary flex-1 flex items-center justify-center gap-2">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button onClick={printReport} className="btn-primary flex-1 flex items-center justify-center gap-2 py-2.5 sm:py-2">
               <Printer className="w-4 h-4" /> Print / Save as PDF
             </button>
-            <button onClick={downloadCSV} className="btn-secondary flex-1 flex items-center justify-center gap-2">
+            <button onClick={downloadCSV} className="btn-secondary flex-1 flex items-center justify-center gap-2 py-2.5 sm:py-2">
               <Download className="w-4 h-4" /> Export CSV
             </button>
           </div>
 
           <p className="mt-4 text-xs text-muted">
-            Source: {isDemo ? 'AirSense reference dataset' : 'Connected environmental sources'}
+            Source: {dataSourceSummary}
           </p>
         </div>
       )}
@@ -442,7 +457,7 @@ export function ReportsPage() {
       {/* Report sections info */}
       <div className="surface p-5">
         <h3 className="text-sm font-semibold mb-3">Report Includes:</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {['Executive Summary', 'Methane Overview', 'Hotspot Analysis', 'Source Classification', 'AQI Analysis', 'Weather Conditions', 'Historical Trends', 'AI Insights', 'Risk Assessment', 'Data Sources', 'Limitations'].map((s) => (
             <div key={s} className="flex items-center gap-2 text-sm text-muted">
               <CheckCircle className="w-3.5 h-3.5 text-success-500" /> {s}

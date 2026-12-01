@@ -16,7 +16,7 @@ class WeatherService {
         .from('weather_observations')
         .select('*')
         .order('observed_at', { ascending: false })
-        .limit(50);
+        .limit(200);
 
       if (error) throw error;
 
@@ -24,7 +24,16 @@ class WeatherService {
         return { data: generateDemoWeatherObservations(), isDemo: true, error: null };
       }
 
-      return { data: data as WeatherObservation[], isDemo: false, error: null };
+      // Keep the most recent observation per city so repeated hourly runs don't duplicate cities
+      const latestByCity = new Map<string, WeatherObservation>();
+      for (const row of data as WeatherObservation[]) {
+        const key = row.city.toLowerCase();
+        if (!latestByCity.has(key)) {
+          latestByCity.set(key, row);
+        }
+      }
+
+      return { data: Array.from(latestByCity.values()), isDemo: false, error: null };
     } catch (err) {
       return {
         data: generateDemoWeatherObservations(),
@@ -76,7 +85,7 @@ class WeatherService {
 
       if (error) throw error;
 
-      if (data && data.length >= hours / 2) {
+      if (data && data.length > 0) {
         return {
           data: (data as WeatherObservation[]).map((o) => ({
             time: o.observed_at,

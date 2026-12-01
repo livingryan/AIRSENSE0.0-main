@@ -1,6 +1,6 @@
 export type RiskLevel = 'low' | 'moderate' | 'high' | 'critical';
 export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
-export type DataSource = 'satellite' | 'government' | 'weather_api' | 'aqi_api' | 'user_uploaded' | 'simulated';
+export type DataSource = 'satellite' | 'government' | 'weather_api' | 'aqi_api' | 'open-meteo' | 'openaq-v3' | 'aqicn' | 'nasa_firms' | 'user_uploaded' | 'simulated';
 export type SourceType =
   | 'agriculture'
   | 'livestock'
@@ -47,11 +47,12 @@ export interface Hotspot {
 export interface MethaneObservation {
   id: string;
   hotspot_id: string | null;
+  city?: string | null;
   location_name: string | null;
   state: string | null;
   latitude: number;
   longitude: number;
-  methane_index: number;
+  methane_index: number | null;
   methane_unit: string;
   data_source: string;
   observed_at: string;
@@ -206,6 +207,7 @@ export interface MapLayerConfig {
   methane: boolean;
   aqi: boolean;
   weather: boolean;
+  fires?: boolean;
   sources: boolean;
   riskZones: boolean;
 }

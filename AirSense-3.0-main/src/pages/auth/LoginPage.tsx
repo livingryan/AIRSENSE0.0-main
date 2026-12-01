@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, AlertCircle, Sparkles } from 'lucide-react';
+import { Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { AuthLayout } from './AuthLayout';
 
@@ -67,7 +67,7 @@ export function LoginPage() {
             <input type="checkbox" className="rounded border-[var(--color-border)]" />
             <span className="text-muted">Remember me</span>
           </label>
-          <Link to="/forgot-password" className="text-primary-500 hover:underline">
+          <Link to="/forgot-password" className="link">
             Forgot password?
           </Link>
         </div>
@@ -90,10 +90,10 @@ export function LoginPage() {
             signInAsGuest();
             navigate('/dashboard');
           }}
-          className="w-full py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold text-xs tracking-wide transition-all flex items-center justify-center gap-2 shadow-sm"
+          className="btn-secondary w-full py-2.5 flex items-center justify-center gap-2 font-semibold text-xs tracking-wide border-[var(--color-primary-bg)]/40 hover:border-[var(--color-primary-bg)] text-[var(--color-text)]"
         >
-          <Sparkles className="w-4 h-4 text-emerald-400" />
-          <span>Preview EVS Dashboard as Guest</span>
+          <span>Continue as guest</span>
+          <ArrowRight className="w-4 h-4 text-[var(--color-text-secondary)]" />
         </button>
       </form>
       <p className="text-center text-sm text-muted mt-6">

@@ -1,14 +1,39 @@
 import { useEffect, useState } from 'react';
 import { timeAgo } from '@/lib/format';
+import { DemoBadge } from '@/components/ui/DemoBadge';
+
+export type FreshnessStatus = 'live' | 'stale' | 'demo' | 'offline';
 
 interface FreshnessStampProps {
-  timestamp: string | number | Date;
+  timestamp?: string | number | Date | null;
   label?: string;
   pulse?: boolean;
+  status?: FreshnessStatus;
+  demoLabel?: string;
 }
 
-/** Live "Updated · 4m ago" stamp — re-renders every 30 s. */
-export function FreshnessStamp({ timestamp, label = 'Updated', pulse = true }: FreshnessStampProps) {
+const STALE_THRESHOLD_MS = 2 * 60 * 60 * 1000;
+
+function resolveStatus(
+  explicitStatus: FreshnessStatus | undefined,
+  timestamp: string | number | Date | null | undefined,
+): FreshnessStatus {
+  if (explicitStatus) return explicitStatus;
+  if (timestamp === null || timestamp === undefined) return 'offline';
+  const ms = new Date(timestamp).getTime();
+  if (Number.isNaN(ms)) return 'offline';
+  return Date.now() - ms > STALE_THRESHOLD_MS ? 'stale' : 'live';
+}
+
+/**
+ * Calm data recency & source disclosure without pulsing dot chrome.
+ */
+export function FreshnessStamp({
+  timestamp,
+  label = 'Updated',
+  status,
+  demoLabel,
+}: FreshnessStampProps) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -16,17 +41,33 @@ export function FreshnessStamp({ timestamp, label = 'Updated', pulse = true }: F
     return () => clearInterval(id);
   }, []);
 
-  return (
-    <span className="inline-flex items-center gap-1.5 mono-label uppercase text-muted">
-      {pulse && (
-        <span className="relative flex w-1.5 h-1.5" aria-hidden="true">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-500 opacity-50" />
-          <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-primary-500" />
-        </span>
-      )}
-      <span className="font-body normal-case tracking-normal">
-        {label} · <span className="font-mono">{timeAgo(timestamp)}</span>
+  const resolvedStatus = resolveStatus(status, timestamp);
+
+  if (resolvedStatus === 'demo') {
+    return <DemoBadge show label={demoLabel} />;
+  }
+
+  const timeText = timestamp !== null && timestamp !== undefined ? timeAgo(timestamp) : 'Unavailable';
+
+  if (resolvedStatus === 'offline') {
+    return (
+      <span className="inline-flex items-center text-xs text-muted font-mono">
+        Offline · {label}
       </span>
+    );
+  }
+
+  if (resolvedStatus === 'stale') {
+    return (
+      <span className="inline-flex items-center text-xs text-[var(--color-moderate-text)] font-mono">
+        Stale (&gt;2h) · {label} · {timeText}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center text-xs text-muted font-body">
+      {label} · <span className="font-mono ml-1">{timeText}</span>
     </span>
   );
 }

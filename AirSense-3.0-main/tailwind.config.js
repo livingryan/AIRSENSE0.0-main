@@ -24,9 +24,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        // AirSense steel-blue identity; green is reserved for safe conditions.
-        primary: '#7C9CC5',
-        accent: '#7C9CC5',
+        // AirSense warm obsidian, cream & vermilion palette (zero blue)
+        primary: semantic('--color-primary-bg', '--color-primary-text'),
+        accent: semantic('--color-primary-bg', '--color-primary-text'),
         success: semantic('--color-good', '--color-good-text'),
         warning: semantic('--color-moderate', '--color-moderate-text'),
         danger: semantic('--color-critical', '--color-critical-text'),
@@ -37,25 +37,26 @@ export default {
         surface: {
           DEFAULT: 'var(--color-surface)',
           bg: 'var(--color-bg)',
+          sidebar: 'var(--color-sidebar)',
           card: 'var(--color-surface)',
           elevated: 'var(--color-surface-2)',
           border: 'var(--color-border)',
           'border-strong': 'var(--color-border-strong)',
         },
-        // ── Cinematic surface (public experience at /) ──
+        // 60% Warm Stone (#EAE9E2 / #AFAEA2) · 30% Midnight Navy (#1B1E4A) · 10% Crimson Red (#D21319)
         cinema: {
-          bg: '#040711',
-          soft: '#090F1E',
-          raised: '#0F172A',
-          accent: '#38BDF8',
-          blue: '#0EA5E9',
-          ice: '#E0F2FE',
-          indigo: '#818CF8',
-          violet: '#C084FC',
-          clean: '#34D399',
-          warn: '#FBBF24',
-          high: '#FB923C',
-          severe: '#F43F5E',
+          bg: '#EAE9E2',
+          soft: '#F7F6F2',
+          raised: '#DFDED5',
+          accent: '#D21319',
+          blue: '#1B1E4A',
+          ice: '#F7F6F2',
+          indigo: '#1B1E4A',
+          violet: '#AFAEA2',
+          clean: '#1F7A54',
+          warn: '#9E6B15',
+          high: '#C94B14',
+          severe: '#D21319',
         },
       },
       fontFamily: {

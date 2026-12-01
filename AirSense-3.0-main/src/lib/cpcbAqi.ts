@@ -134,6 +134,13 @@ const BREAKPOINTS = {
   ],
 };
 
+/**
+ * Computes India CPCB AQI from pollutant concentrations.
+ *
+ * Expected input units:
+ * - pm25, pm10, no2, so2, o3: µg/m³
+ * - co: µg/m³ (converted exactly once here via `co / 1000` to mg/m³; callers must NOT pre-divide)
+ */
 export function calculateCpcbAqi(
   pollutants: PollutantValues
 ): CpcbAqiResult {

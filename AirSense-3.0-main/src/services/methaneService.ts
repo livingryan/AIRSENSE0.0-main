@@ -8,25 +8,79 @@ export interface MethaneTrendPoint {
   value: number;
 }
 
+function isFiniteHotspot(h: Hotspot): boolean {
+  return (
+    typeof h.latitude === 'number' &&
+    Number.isFinite(h.latitude) &&
+    typeof h.longitude === 'number' &&
+    Number.isFinite(h.longitude) &&
+    typeof h.methane_index === 'number' &&
+    Number.isFinite(h.methane_index)
+  );
+}
+
+function isValidMethaneObservation(
+  o: MethaneObservation,
+): o is MethaneObservation & { methane_index: number } {
+  return (
+    typeof o.methane_index === 'number' &&
+    Number.isFinite(o.methane_index) &&
+    typeof o.latitude === 'number' &&
+    Number.isFinite(o.latitude) &&
+    typeof o.longitude === 'number' &&
+    Number.isFinite(o.longitude)
+  );
+}
+
 class MethaneService {
   async getHotspots(): Promise<{ data: Hotspot[]; isDemo: boolean; error: string | null }> {
     try {
       const { data, error } = await supabase
         .from('hotspots')
         .select('*')
+        .not('methane_index', 'is', null)
         .order('detection_timestamp', { ascending: false })
         .limit(50);
 
       if (error) throw error;
 
-      if (!data || data.length === 0) {
+      const validHotspots = ((data ?? []) as Hotspot[]).filter(isFiniteHotspot);
+      if (validHotspots.length === 0) {
         return { data: generateDemoHotspots(), isDemo: true, error: null };
       }
 
-      return { data: data as Hotspot[], isDemo: false, error: null };
+      return { data: validHotspots, isDemo: false, error: null };
     } catch (err) {
       return {
         data: generateDemoHotspots(),
+        isDemo: true,
+        error: err instanceof Error ? err.message : 'Unable to retrieve methane observations.',
+      };
+    }
+  }
+
+  async getMethaneObservations(
+    limit = 50,
+  ): Promise<{ data: (MethaneObservation & { methane_index: number })[]; isDemo: boolean; error: string | null }> {
+    try {
+      const { data, error } = await supabase
+        .from('methane_observations')
+        .select('*')
+        .not('methane_index', 'is', null)
+        .order('observed_at', { ascending: false })
+        .limit(limit);
+
+      if (error) throw error;
+
+      const validRows = ((data ?? []) as MethaneObservation[]).filter(isValidMethaneObservation);
+      if (validRows.length === 0) {
+        return { data: [], isDemo: true, error: null };
+      }
+
+      return { data: validRows, isDemo: false, error: null };
+    } catch (err) {
+      return {
+        data: [],
         isDemo: true,
         error: err instanceof Error ? err.message : 'Unable to retrieve methane observations.',
       };
@@ -58,7 +112,8 @@ class MethaneService {
     try {
       const { data, error } = await supabase.from('hotspots').select('*').eq('id', id).maybeSingle();
       if (error) throw error;
-      return { data: (data as Hotspot) ?? null, isDemo: false, error: null };
+      const hotspot = data as Hotspot | null;
+      return { data: hotspot && isFiniteHotspot(hotspot) ? hotspot : null, isDemo: false, error: null };
     } catch (err) {
       return {
         data: null,
@@ -80,15 +135,18 @@ class MethaneService {
       const { data, error } = await supabase
         .from('methane_observations')
         .select('*')
+        .not('methane_index', 'is', null)
         .gte('observed_at', new Date(Date.now() - days * 86400000).toISOString())
         .order('observed_at', { ascending: true })
         .limit(options.limit ?? days);
 
       if (error) throw error;
 
-      if (data && data.length >= days) {
+      const validRows = ((data ?? []) as MethaneObservation[]).filter(isValidMethaneObservation);
+
+      if (validRows.length > 0) {
         return {
-          data: (data as MethaneObservation[]).map((o) => ({
+          data: validRows.map((o) => ({
             date: o.observed_at.split('T')[0],
             value: o.methane_index,
           })),

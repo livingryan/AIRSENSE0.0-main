@@ -3,12 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="canonical" href="https://airsense-6-7-main-g2fc.vercel.app/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#EAE9E2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111333" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" id="airsense-theme-color" content="#EAE9E2" />
     <meta
       name="description"
       content="AirSense - environmental intelligence for India. Methane hotspot detection, air quality monitoring, and predictive analytics."
     />
-    <meta name="theme-color" content="#05070D" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="AirSense - Environmental Intelligence Platform" />
     <meta property="og:description" content="AirSense tracks methane hotspots, air quality, and predictive environmental analytics across Indian cities." />
@@ -17,12 +21,19 @@
     <meta name="twitter:title" content="AirSense - Environmental Intelligence Platform" />
     <meta name="twitter:description" content="AirSense tracks methane hotspots, air quality, and predictive environmental analytics across Indian cities." />
     <title>AirSense - Environmental Intelligence Platform</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Roboto+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('airsense-theme-603010') || 'light';
+          var d = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark', d);
+          root.style.colorScheme = d ? 'dark' : 'light';
+          var m = document.getElementById('airsense-theme-color');
+          if (m) m.setAttribute('content', d ? '#111333' : '#EAE9E2');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

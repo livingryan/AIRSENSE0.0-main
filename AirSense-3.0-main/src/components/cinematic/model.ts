@@ -78,7 +78,17 @@ function percentChange(values: number[]): number | null {
 export function buildCinematicData(input: CinematicDataInput): CinematicData {
   const { hotspots, aqi, weather, aqiTrend = [], isDemo } = input;
 
-  const byMethane = [...hotspots].sort((a, b) => b.methane_index - a.methane_index);
+  const validHotspots = hotspots.filter(
+    (h) =>
+      typeof h.latitude === 'number' &&
+      Number.isFinite(h.latitude) &&
+      typeof h.longitude === 'number' &&
+      Number.isFinite(h.longitude) &&
+      typeof h.methane_index === 'number' &&
+      Number.isFinite(h.methane_index),
+  );
+
+  const byMethane = [...validHotspots].sort((a, b) => b.methane_index - a.methane_index);
   const peak = byMethane[0] ?? null;
   const sites = byMethane.slice(0, 6).map(toSite);
 
@@ -87,7 +97,7 @@ export function buildCinematicData(input: CinematicDataInput): CinematicData {
   const category = current ? getAqiCategory(current.aqi) : null;
   const trendDelta = percentChange(aqiTrend.map((point) => point.aqi));
 
-  const methaneValues = hotspots.map((hotspot) => hotspot.methane_index);
+  const methaneValues = validHotspots.map((hotspot) => hotspot.methane_index);
   const methaneMean = methaneValues.length
     ? Math.round(methaneValues.reduce((sum, value) => sum + value, 0) / methaneValues.length)
     : 0;
@@ -160,7 +170,7 @@ export function buildCinematicData(input: CinematicDataInput): CinematicData {
       updatedAt: Date.now(),
       cityCount: new Set(aqi.map((observation) => observation.city)).size,
       stationCount: aqi.length,
-      hotspotCount: hotspots.length,
+      hotspotCount: validHotspots.length,
       sources: [
         { label: 'Open-Meteo', detail: 'Air quality & pollutant concentrations' },
         { label: 'CPCB AQI method', detail: 'Sub-index breakpoint interpolation' },

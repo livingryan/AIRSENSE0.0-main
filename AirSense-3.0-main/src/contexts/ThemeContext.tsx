@@ -11,8 +11,8 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
-    const stored = localStorage.getItem('airsense-theme') as ThemeMode | null;
-    return stored ?? 'dark';
+    const stored = localStorage.getItem('airsense-theme-603010') as ThemeMode | null;
+    return stored ?? 'light';
   });
 
   const [systemDark, setSystemDark] = useState(
@@ -29,12 +29,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const isDark = theme === 'dark' || (theme === 'system' && systemDark);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+    const meta = document.getElementById('airsense-theme-color');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#111333' : '#EAE9E2');
+    }
   }, [isDark]);
 
   const setTheme = (t: ThemeMode) => {
     setThemeState(t);
-    localStorage.setItem('airsense-theme', t);
+    localStorage.setItem('airsense-theme-603010', t);
   };
 
   return <ThemeContext.Provider value={{ theme, isDark, setTheme }}>{children}</ThemeContext.Provider>;

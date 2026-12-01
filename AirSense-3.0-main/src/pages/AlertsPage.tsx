@@ -6,6 +6,7 @@ import type { EnvironmentalAlert } from '@/types';
 import { SEVERITY_COLORS } from '@/data/indiaData';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
+import { DemoBadge } from '@/components/ui/DemoBadge';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -23,6 +24,7 @@ export function AlertsPage() {
   usePageTitle('Alerts');
   const navigate = useNavigate();
   const [alerts, setAlerts] = useState<EnvironmentalAlert[]>([]);
+  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortMode>('recent');
@@ -33,6 +35,7 @@ export function AlertsPage() {
     async function load() {
       const res = await alertService.getAlerts();
       setAlerts(res.data);
+      setIsDemo(res.isDemo);
       setLoading(false);
     }
     load();
@@ -88,28 +91,33 @@ export function AlertsPage() {
         description="Automated notifications for methane events, poor air quality and unusual patterns"
         meta={<MetaLine>{counts.all} total · {counts.critical} critical · {unreadCount} unread</MetaLine>}
         actions={
-          unreadCount > 0 ? (
-            <button onClick={() => void markAllRead()} className="btn-secondary !py-1.5 !px-3 text-[13px] gap-1.5">
-              <CheckCheck className="w-3.5 h-3.5" /> Mark all read
-            </button>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            <DemoBadge show={isDemo} />
+            {unreadCount > 0 && (
+              <button onClick={() => void markAllRead()} className="btn-secondary !py-1.5 !px-3 text-[13px] gap-1.5">
+                <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+              </button>
+            )}
+          </div>
         }
       />
 
-      {/* Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl<Filter>
-          ariaLabel="Filter by severity"
-          value={filter}
-          onChange={setFilter}
-          options={FILTERS.map((sev) => ({
-            value: sev,
-            label: sev === 'all' ? 'All' : sev,
-            count: counts[sev],
-            dotColor: sev === 'all' ? undefined : SEVERITY_COLORS[sev],
-          }))}
-        />
-        <div className="flex items-center gap-2">
+      {/* Controls — horizontally scrollable filter bar on phone, inline on laptop */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="overflow-x-auto scrollbar-none -mx-1 px-1 max-w-full">
+          <SegmentedControl<Filter>
+            ariaLabel="Filter by severity"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((sev) => ({
+              value: sev,
+              label: sev === 'all' ? 'All' : sev,
+              count: counts[sev],
+              dotColor: sev === 'all' ? undefined : SEVERITY_COLORS[sev],
+            }))}
+          />
+        </div>
+        <div className="flex items-center gap-2 self-end sm:self-auto">
           <span className="mono-label uppercase text-muted">Sort</span>
           <SegmentedControl<SortMode>
             size="sm"
@@ -133,12 +141,12 @@ export function AlertsPage() {
             const isRead = effectiveRead(alert);
             const isExpanded = expandedId === alert.id;
             return (
-              <li key={alert.id} className="relative">
+              <li key={alert.id} className="relative transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <span
-                  className="absolute left-0 top-3 bottom-3 w-[2.5px] rounded-full"
-                  style={{ backgroundColor: SEVERITY_COLORS[alert.severity], opacity: isRead ? 0.28 : 0.9 }}
+                  className="absolute left-0 top-3 bottom-3 w-[2.5px] rounded-full transition-opacity duration-200"
+                  style={{ backgroundColor: SEVERITY_COLORS[alert.severity], opacity: isRead ? 0.28 : 0.95 }}
                 />
-                <div className="pl-4 pr-4 sm:pl-6 py-4 transition-colors hover:bg-[var(--color-surface-2)]">
+                <div className="pl-4 pr-4 sm:pl-6 py-4 transition-all duration-200 hover:bg-[var(--color-surface-2)] hover:pl-5 sm:hover:pl-7">
                   <div className="flex items-start justify-between gap-3">
                     <button
                       className="min-w-0 flex-1 text-left group"
@@ -147,7 +155,10 @@ export function AlertsPage() {
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         {!isRead && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-primary-500 flex-shrink-0" aria-label="Unread" />
+                          <span
+                            className="inline-block rounded-full h-1.5 w-1.5 flex-shrink-0 bg-[var(--color-primary-bg)]"
+                            aria-label="Unread"
+                          />
                         )}
                         <h3 className={`text-[14px] ${isRead ? 'font-normal text-secondary' : 'font-medium'}`}>
                           {alert.location_name}
@@ -160,7 +171,7 @@ export function AlertsPage() {
                       <p className="text-[13px] text-secondary mt-1 leading-relaxed line-clamp-2">{alert.reason}</p>
                       <p className="mono-label uppercase text-muted mt-2">
                         {timeAgo(alert.triggered_at)} · {alert.state ?? '—'} ·{' '}
-                        {alert.data_source && alert.data_source !== 'simulated' ? alert.data_source.replace('_', ' ') : 'System'}
+                        {alert.data_source && alert.data_source !== 'simulated' ? alert.data_source.replace('_', ' ') : 'Simulated'}
                       </p>
                     </button>
 
@@ -210,7 +221,13 @@ export function AlertsPage() {
                                 ? `${alert.latitude.toFixed(3)}, ${alert.longitude.toFixed(3)}`
                                 : '—',
                           },
-                          { label: 'Source', value: 'System' },
+                          {
+                            label: 'Source',
+                            value:
+                              alert.data_source && alert.data_source !== 'simulated'
+                                ? alert.data_source.replace('_', ' ')
+                                : 'Simulated',
+                          },
                           { label: 'Type', value: alert.alert_type.replace('_', ' ') },
                         ].map((row) => (
                           <div key={row.label}>

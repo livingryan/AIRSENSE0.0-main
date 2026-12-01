@@ -5,7 +5,7 @@ export function LoadingSpinner({ size = 20, label }: { size?: number; label?: st
   const style: CSSProperties = { width: size, height: size };
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-14">
-      <Loader2 className="animate-spin text-primary-500" style={style} strokeWidth={2} />
+      <Loader2 className="animate-spin text-[var(--color-primary-text)]" style={style} strokeWidth={2} />
       {label && <p className="text-[13px] text-muted">{label}</p>}
     </div>
   );

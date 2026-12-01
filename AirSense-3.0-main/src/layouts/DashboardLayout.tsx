@@ -1,6 +1,19 @@
 import { useState, useEffect } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Menu, Search, MapPin, LogOut, ChevronDown, Sun, Moon, X } from 'lucide-react';
+import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
+import {
+  Menu,
+  Search,
+  LogOut,
+  ChevronDown,
+  Sun,
+  Moon,
+  X,
+  ArrowUpRight,
+  LayoutDashboard,
+  Map as MapIcon,
+  Gauge,
+  Bell,
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { navGroups } from '@/config/navigation';
@@ -45,15 +58,18 @@ export function DashboardLayout() {
   };
 
   return (
-    <div className="dashboard-shell min-h-screen bg-[var(--color-bg)] flex relative overflow-x-hidden selection:bg-[var(--color-primary-bg)]/20">
+    <div className="dashboard-shell min-h-screen bg-[var(--color-bg)] flex relative overflow-x-clip selection:bg-[var(--color-primary-soft)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-[240px] backdrop-blur-xl bg-[var(--color-surface)]/90 border-r border-[var(--color-border)]/80 transform transition-transform duration-300 ease-out lg:translate-x-0 shadow-lg lg:shadow-none flex flex-col ${
+        className={`fixed inset-y-0 left-0 z-50 w-[260px] lg:w-[240px] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] transform transition-transform duration-300 ease-out lg:translate-x-0 shadow-lg lg:shadow-none flex flex-col ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 flex items-center justify-between px-5 border-b border-[var(--color-border)]/70">
+        <div className="h-16 flex items-center justify-between px-5 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <AirSenseLogo size="sm" region={false} mark={AirSenseSidebarMark} />
           </div>
@@ -66,10 +82,10 @@ export function DashboardLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-6 overflow-y-auto scrollbar-thin">
+        <nav aria-label="Primary navigation" className="flex-1 px-3 py-5 space-y-6 overflow-y-auto scrollbar-thin">
           {navGroups.map((group) => (
             <div key={group.label}>
-              <p className="kicker px-3 mb-2 text-[10.5px] font-bold tracking-wider text-muted/80">{group.label}</p>
+              <p className="kicker px-3 mb-2 text-[10.5px] font-bold tracking-wider text-muted">{group.label}</p>
               <ul className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
@@ -81,19 +97,22 @@ export function DashboardLayout() {
                         className={({ isActive }) =>
                           `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 ${
                             isActive
-                              ? 'bg-gradient-to-r from-sky-500/15 via-sky-500/10 to-transparent text-[var(--color-primary-text)] font-semibold shadow-sm'
-                              : 'text-secondary hover:bg-[var(--color-surface-2)]/80 hover:text-[var(--color-text)] hover:translate-x-1'
+                              ? 'bg-[var(--color-primary-soft)] border border-[var(--color-primary-bg)]/30 text-[var(--color-primary-text)] font-semibold shadow-sm'
+                              : 'border border-transparent text-secondary hover:bg-[var(--color-surface)]/80 hover:text-[var(--color-text)] hover:translate-x-0.5'
                           }`
                         }
                       >
                         {({ isActive }) => (
                           <>
-                            {isActive && (
-                              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-5 rounded-r-full bg-[var(--color-primary-bg)] shadow-[0_0_10px_rgba(124,156,197,0.3)]" />
-                            )}
+                            <span
+                              aria-hidden="true"
+                              className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] rounded-r-full bg-[var(--color-primary-bg)] transition-all duration-200 ${
+                                isActive ? 'h-5 opacity-100' : 'h-0 opacity-0'
+                              }`}
+                            />
                             <Icon
                               className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${
-                                isActive ? 'text-[var(--color-primary-bg)] scale-105' : 'text-muted group-hover:text-[var(--color-text)]'
+                                isActive ? 'text-[var(--color-primary-text)] scale-105' : 'text-muted group-hover:text-[var(--color-text)]'
                               }`}
                               strokeWidth={isActive ? 2.2 : 1.75}
                             />
@@ -109,13 +128,25 @@ export function DashboardLayout() {
           ))}
         </nav>
 
-
+        <div className="p-3 border-t border-[var(--color-border)] space-y-2">
+          <Link
+            to="/"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--color-surface)] hover:bg-[var(--color-surface-2)] border border-[var(--color-border)] text-xs font-medium text-secondary hover:text-[var(--color-text)] transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-danger)]" aria-hidden="true" />
+              Public Home
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-muted" />
+          </Link>
+        </div>
       </aside>
 
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 lg:hidden animate-overlay-in backdrop-blur-sm"
+          className="fixed inset-0 z-40 lg:hidden animate-overlay-in backdrop-blur-sm"
           style={{ background: 'var(--overlay)' }}
           onClick={() => setSidebarOpen(false)}
         />
@@ -123,40 +154,39 @@ export function DashboardLayout() {
 
       {/* Main column */}
       <div className="flex-1 lg:ml-[240px] min-w-0 flex flex-col relative z-10">
-        {/* Top bar */}
-        <header className="h-16 sticky top-0 z-20 backdrop-blur-md bg-[var(--color-surface)]/85 border-b border-[var(--color-border)]/80 flex items-center px-4 sm:px-6 gap-3 transition-colors duration-200">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden p-2 -ml-1 rounded-lg hover:bg-[var(--color-surface-2)] transition-colors"
-            aria-label="Open menu"
+        {/* Top bar — compact on phone, command-centric on laptop */}
+        <header className="h-14 lg:h-16 sticky top-0 z-20 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-center px-3 sm:px-6 gap-2 sm:gap-3 transition-colors duration-200">
+          <Link
+            to="/"
+            className="lg:hidden flex items-center gap-1.5 mr-0.5 flex-shrink-0"
+            aria-label="AirSense Home"
           >
-            <Menu className="w-5 h-5 text-secondary" strokeWidth={1.75} />
-          </button>
+            <span className="grid place-items-center w-8 h-8 rounded-lg bg-[var(--color-primary-bg)] text-[var(--color-primary-contrast)]">
+              <AirSenseSidebarMark className="w-4 h-4" />
+            </span>
+          </Link>
 
           {/* Command palette trigger */}
           <button
+            type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex items-center gap-2.5 w-full max-w-sm min-w-0 h-9 px-3 rounded-xl border border-[var(--color-border-strong)]/70 bg-[var(--color-surface-2)]/40 hover:bg-[var(--color-surface-2)]/80 text-left transition-all duration-200 hover:border-[var(--color-primary-bg)]/40 shadow-sm"
-            aria-label={`Open search (${kbdLabel})`}
+            className="flex items-center gap-2 flex-1 sm:flex-none sm:w-full sm:max-w-sm min-w-0 h-10 lg:h-9 px-3 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface-2)]/70 hover:bg-[var(--color-surface-2)] text-left transition-all duration-200 hover:border-[var(--color-primary-bg)]/50 shadow-sm"
+            title={`Open search (${kbdLabel})`}
           >
-            <Search className="w-3.5 h-3.5 text-muted flex-shrink-0" strokeWidth={1.75} />
-            <span className="text-[13px] text-muted truncate flex-1">Search stations, hotspots, metrics…</span>
-            <kbd className="mono-label text-[11px] uppercase text-muted bg-[var(--color-surface)] border border-[var(--color-border)] rounded-md px-1.5 py-0.5 hidden sm:block shadow-xs">
+            <Search className="w-3.5 h-3.5 text-muted flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-[12.5px] sm:text-[13px] text-muted truncate flex-1">
+              <span className="sm:hidden">Search…</span>
+              <span className="hidden sm:inline">Search stations, hotspots, metrics…</span>
+            </span>
+            <kbd
+              aria-hidden="true"
+              className="mono-label text-[11px] uppercase text-muted bg-[var(--color-surface)] border border-[var(--color-border)] rounded-md px-1.5 py-0.5 hidden lg:block shadow-xs"
+            >
               {kbdLabel}
             </kbd>
           </button>
 
-          <div className="flex-1" />
-
-
-
-          {/* Region */}
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-secondary font-medium px-2 py-1 rounded-lg bg-[var(--color-surface-2)]/50">
-            <MapPin className="w-3.5 h-3.5 text-[var(--color-primary-bg)]" strokeWidth={1.75} />
-            India
-          </div>
-
-          <div className="w-px h-5 bg-[var(--color-border)] hidden md:block" />
+          <div className="hidden sm:block flex-1" />
 
           {/* Theme Switcher */}
           <button
@@ -166,9 +196,9 @@ export function DashboardLayout() {
             aria-label="Toggle theme"
           >
             {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400 animate-spin-once" strokeWidth={1.75} />
+              <Sun className="w-4 h-4 text-[var(--color-prediction-text)]" strokeWidth={1.75} />
             ) : (
-              <Moon className="w-4 h-4 text-[var(--color-primary-bg)]" strokeWidth={1.75} />
+              <Moon className="w-4 h-4 text-[var(--color-primary-text)]" strokeWidth={1.75} />
             )}
           </button>
 
@@ -178,18 +208,23 @@ export function DashboardLayout() {
           {/* Profile Menu */}
           <div data-profile-menu className="relative">
             <button
+              type="button"
               onClick={() => setShowProfile(!showProfile)}
               className="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-full hover:bg-[var(--color-surface-2)] border border-[var(--color-border)] transition-all duration-200"
               aria-expanded={showProfile}
-              aria-label="Account menu"
             >
-              <span className="w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold bg-gradient-to-tr from-[var(--color-primary-bg)] to-[var(--color-primary-text)] text-white shadow-sm">
+              <span
+                aria-hidden="true"
+                className="w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold bg-[var(--color-primary-bg)] text-[var(--color-primary-contrast)] shadow-sm"
+              >
                 {(profile?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
               </span>
+              <span className="sr-only">Account menu: </span>
               <span className="text-[13px] font-medium text-[var(--color-text)] hidden sm:inline max-w-[100px] truncate">
                 {profile?.full_name?.split(' ')[0] || 'User'}
               </span>
               <ChevronDown
+                aria-hidden="true"
                 className={`w-3.5 h-3.5 text-muted transition-transform duration-200 ${
                   showProfile ? 'rotate-180' : ''
                 }`}
@@ -221,11 +256,57 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 px-4 sm:px-6 py-6 sm:py-8">
+        {/* Page content — safe-area bottom clearance for mobile thumb nav */}
+        <main id="main-content" tabIndex={-1} className="flex-1 px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8 focus:outline-none">
           <Outlet />
         </main>
       </div>
+
+      {/* Mobile thumb-zone bottom tab bar (hidden on laptop/desktop lg+) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--color-sidebar)] border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)] no-print"
+      >
+        <div className="grid grid-cols-5 h-16 px-1">
+          {[
+            { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+            { to: '/map', label: 'Map', icon: MapIcon },
+            { to: '/aqi', label: 'AQI', icon: Gauge },
+            { to: '/alerts', label: 'Alerts', icon: Bell },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-1 rounded-xl mx-0.5 my-1 text-[10.5px] font-medium transition-colors ${
+                    isActive
+                      ? 'text-[var(--color-primary-text)] bg-[var(--color-primary-soft)] font-semibold'
+                      : 'text-muted hover:text-[var(--color-text)]'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.2 : 1.75} />
+                    <span className="leading-none">{tab.label}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl mx-0.5 my-1 text-[10.5px] font-medium text-muted hover:text-[var(--color-text)] transition-colors"
+            aria-label="Open all navigation links"
+          >
+            <Menu className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            <span className="leading-none">More</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Global command palette */}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
