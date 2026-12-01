@@ -1,6 +1,4 @@
-import { getConfiguredApiKey } from '@/lib/env';
-
-const FIRMS_BASE = 'https://firms.modaps.eosdis.nasa.gov/api/area/csv';
+const FIRMS_PROXY = '/api/firms';
 const INDIA_AREA = { west: 68.1, south: 6.7, east: 97.4, north: 35.5 };
 
 export interface NasaFirmsHotspot {
@@ -72,50 +70,54 @@ export function parseFirmsCsv(csvText: string): NasaFirmsHotspot[] {
 }
 
 async function queryFirmsDataset(
-  mapKey: string,
   dataset: 'VIIRS_SNPP_NRT' | 'VIIRS_NOAA20_NRT' | 'MODIS_NRT',
   areaParam: string,
   days: number,
-): Promise<{ hotspots: NasaFirmsHotspot[]; error: string | null }> {
-  const url = `${FIRMS_BASE}/${encodeURIComponent(mapKey)}/${dataset}/${areaParam}/${days}`;
-  const response = await fetch(url, {
+): Promise<{ hotspots: NasaFirmsHotspot[]; configured: boolean; error: string | null }> {
+  const params = new URLSearchParams({
+    dataset,
+    area: areaParam,
+    days: String(days),
+  });
+
+  const response = await fetch(`${FIRMS_PROXY}?${params.toString()}`, {
     method: 'GET',
     headers: { Accept: 'text/csv,text/plain' },
     signal: AbortSignal.timeout(10000),
   });
 
+  if (response.status === 503) {
+    return { hotspots: [], configured: false, error: null };
+  }
+
   if (!response.ok) {
-    return { hotspots: [], error: `NASA FIRMS responded with HTTP ${response.status}` };
+    return { hotspots: [], configured: true, error: `FIRMS proxy responded with HTTP ${response.status}` };
   }
 
   const csvText = await response.text();
   if (/invalid\s*map_key|exceed/i.test(csvText) && !csvText.includes('latitude,longitude')) {
-    return { hotspots: [], error: csvText.trim().slice(0, 140) };
+    return { hotspots: [], configured: true, error: csvText.trim().slice(0, 140) };
   }
 
-  return { hotspots: parseFirmsCsv(csvText), error: null };
+  return { hotspots: parseFirmsCsv(csvText), configured: true, error: null };
 }
 
 /**
- * Fetches near-real-time active fire / thermal anomalies from NASA FIRMS.
- * Queries VIIRS_SNPP_NRT first and falls back to VIIRS_NOAA20_NRT / MODIS_NRT when an overpass yields 0 points.
+ * Fetches active fire / thermal anomalies through the server-side /api/firms proxy, keeping NASA_FIRMS_MAP_KEY server-only.
  */
 export async function fetchNasaFirmsHotspots(
   area: 'world' | { west: number; south: number; east: number; north: number } = INDIA_AREA,
   days = 1,
 ): Promise<NasaFirmsResult> {
-  const mapKey = getConfiguredApiKey(import.meta.env.VITE_NASA_FIRMS_MAP_KEY);
-  if (!mapKey) {
-    return { hotspots: [], configured: false, isLive: false, error: null };
-  }
-
   try {
     const areaParam =
       area === 'world' ? 'world' : `${area.west},${area.south},${area.east},${area.north}`;
     const safeDays = Math.max(1, Math.min(10, Math.round(days)));
 
-    // Try SNPP 24h first, then NOAA-20 and MODIS (48h window if SNPP has no swath detections yet)
-    const primary = await queryFirmsDataset(mapKey, 'VIIRS_SNPP_NRT', areaParam, safeDays);
+    const primary = await queryFirmsDataset('VIIRS_SNPP_NRT', areaParam, safeDays);
+    if (!primary.configured) {
+      return { hotspots: [], configured: false, isLive: false, error: null };
+    }
     if (primary.hotspots.length > 0 || primary.error) {
       return {
         hotspots: primary.hotspots,
@@ -125,12 +127,7 @@ export async function fetchNasaFirmsHotspots(
       };
     }
 
-    const noaa = await queryFirmsDataset(
-      mapKey,
-      'VIIRS_NOAA20_NRT',
-      areaParam,
-      Math.max(2, safeDays),
-    );
+    const noaa = await queryFirmsDataset('VIIRS_NOAA20_NRT', areaParam, Math.max(2, safeDays));
     if (noaa.hotspots.length > 0 || noaa.error) {
       return {
         hotspots: noaa.hotspots,
@@ -140,7 +137,7 @@ export async function fetchNasaFirmsHotspots(
       };
     }
 
-    const modis = await queryFirmsDataset(mapKey, 'MODIS_NRT', areaParam, Math.max(2, safeDays));
+    const modis = await queryFirmsDataset('MODIS_NRT', areaParam, Math.max(2, safeDays));
     return {
       hotspots: modis.hotspots,
       configured: true,
@@ -152,7 +149,7 @@ export async function fetchNasaFirmsHotspots(
       hotspots: [],
       configured: true,
       isLive: false,
-      error: err instanceof Error ? err.message : 'Unable to reach NASA FIRMS API.',
+      error: err instanceof Error ? err.message : 'Unable to reach FIRMS proxy.',
     };
   }
 }

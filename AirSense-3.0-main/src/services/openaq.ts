@@ -1,8 +1,7 @@
 import { calculateCpcbAqi } from '@/lib/cpcbAqi';
-import { getConfiguredApiKey } from '@/lib/env';
 import type { AqiObservation } from '@/types';
 
-const OPENAQ_BASE = import.meta.env.DEV ? '/api/openaq' : 'https://api.openaq.org/v3';
+const OPENAQ_PROXY = '/api/openaq';
 const INDIA_BBOX: [number, number, number, number] = [68.1, 6.7, 97.4, 35.5];
 
 export interface OpenAqSensorSummary {
@@ -112,16 +111,11 @@ function toUgPerM3(parameter: string, value: number, units: string): number {
   return value;
 }
 
-async function fetchLocationLatest(
-  locationId: number,
-  apiKey: string,
-): Promise<RawOpenAqLatestRow[]> {
-  const res = await fetch(`${OPENAQ_BASE}/locations/${locationId}/latest`, {
+async function fetchLocationLatest(locationId: number): Promise<RawOpenAqLatestRow[]> {
+  const params = new URLSearchParams({ path: `locations/${locationId}/latest` });
+  const res = await fetch(`${OPENAQ_PROXY}?${params.toString()}`, {
     method: 'GET',
-    headers: {
-      'X-API-Key': apiKey,
-      Accept: 'application/json',
-    },
+    headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(7000),
   });
   if (!res.ok) return [];
@@ -130,19 +124,13 @@ async function fetchLocationLatest(
 }
 
 /**
- * Queries OpenAQ v3 locations sorted by recency, fetches latest active sensor readings,
- * converts concentrations to µg/m³, and derives Indian CPCB AQI.
+ * Queries OpenAQ v3 locations through the server-side /api/openaq proxy, keeping OPENAQ_API_KEY out of client JS.
  */
 export async function fetchOpenAqLocations(
   options: OpenAqQueryOptions = {},
 ): Promise<OpenAqResult> {
-  const apiKey = getConfiguredApiKey(import.meta.env.VITE_OPENAQ_API_KEY);
-  if (!apiKey) {
-    return { locations: [], observations: [], configured: false, isLive: false, error: null };
-  }
-
   try {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ path: 'locations' });
     if (options.coordinates) {
       const [lat, lng] = options.coordinates;
       params.set('coordinates', `${lat},${lng}`);
@@ -152,18 +140,18 @@ export async function fetchOpenAqLocations(
     } else {
       const bbox = options.bbox ?? INDIA_BBOX;
       params.set('bbox', bbox.join(','));
-      // OpenAQ sorts bbox results by location id ASC; pull enough rows to surface recently active sensors
       params.set('limit', String(Math.max(options.limit ?? 25, 100)));
     }
 
-    const response = await fetch(`${OPENAQ_BASE}/locations?${params.toString()}`, {
+    const response = await fetch(`${OPENAQ_PROXY}?${params.toString()}`, {
       method: 'GET',
-      headers: {
-        'X-API-Key': apiKey,
-        Accept: 'application/json',
-      },
+      headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(9000),
     });
+
+    if (response.status === 503) {
+      return { locations: [], observations: [], configured: false, isLive: false, error: null };
+    }
 
     if (!response.ok) {
       return {
@@ -171,14 +159,13 @@ export async function fetchOpenAqLocations(
         observations: [],
         configured: true,
         isLive: false,
-        error: `OpenAQ API responded with HTTP ${response.status}`,
+        error: `OpenAQ proxy responded with HTTP ${response.status}`,
       };
     }
 
     const payload = (await response.json()) as { results?: RawOpenAqLocation[] };
     const rawList = Array.isArray(payload.results) ? payload.results : [];
 
-    // Prioritize stations with verified timestamps updated in the last 30 days
     const thirtyDaysAgo = Date.now() - 30 * 86400000;
     const activeLocations = rawList
       .filter((loc) => {
@@ -198,7 +185,7 @@ export async function fetchOpenAqLocations(
       const settled = await Promise.allSettled(
         subset.map(async (loc) => ({
           id: loc.id,
-          rows: await fetchLocationLatest(loc.id, apiKey),
+          rows: await fetchLocationLatest(loc.id),
         })),
       );
       for (const item of settled) {
@@ -242,7 +229,6 @@ export async function fetchOpenAqLocations(
       });
 
       const pickPollutant = (targetParam: string): number | null => {
-        // A station often has duplicate legacy + modern sensors; choose the most recently updated non-null sensor
         const matches = sensors
           .filter((s) => s.parameter === targetParam && s.latestValue !== null)
           .sort(
@@ -338,7 +324,7 @@ export async function fetchOpenAqLocations(
       observations: [],
       configured: true,
       isLive: false,
-      error: err instanceof Error ? err.message : 'Unable to reach OpenAQ v3 API.',
+      error: err instanceof Error ? err.message : 'Unable to reach OpenAQ proxy.',
     };
   }
 }
