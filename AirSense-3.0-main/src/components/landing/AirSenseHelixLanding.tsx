@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
-  buildHeroInsetPlate,
   generateAirSensePlates,
   type AirSensePlate,
 } from '@/components/landing/helixPlates';
@@ -153,19 +152,6 @@ const CSS = `
 .ash-ch {
   display: inline-block;
 }
-.ash-port {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: hidden;
-  border: 1px solid var(--ash-rule);
-  background: var(--ash-surface);
-}
-.ash-port img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .ash-root:not([data-ready='true']) .ash-view,
 .ash-root:not([data-ready='true']) .ash-count,
 .ash-root:not([data-ready='true']) .ash-fade {
@@ -173,9 +159,6 @@ const CSS = `
 }
 .ash-root[data-ready='true'] .ash-ch {
   animation: ash-rise 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.ash-root[data-ready='true'] .ash-port {
-  animation: ash-port 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
 }
 .ash-root[data-ready='true'] .ash-fade {
   animation: ash-fade 0.55s ease-out 0.42s both;
@@ -606,14 +589,6 @@ const CSS = `
     opacity: 1;
   }
 }
-@keyframes ash-port {
-  from {
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
 @keyframes ash-fade {
   from {
     opacity: 0;
@@ -663,7 +638,6 @@ const CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .ash-root[data-ready='true'] .ash-ch,
-  .ash-root[data-ready='true'] .ash-port,
   .ash-root[data-ready='true'] .ash-fade {
     animation: none;
   }
@@ -679,7 +653,6 @@ export function AirSenseHelixLanding() {
   const screwRef = React.useRef<HTMLDivElement | null>(null);
   const l1Ref = React.useRef<HTMLHeadingElement | null>(null);
   const l2Ref = React.useRef<HTMLDivElement | null>(null);
-  const portRef = React.useRef<HTMLDivElement | null>(null);
   const countRef = React.useRef<HTMLDivElement | null>(null);
   const footRef = React.useRef<HTMLDivElement | null>(null);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
@@ -693,7 +666,6 @@ export function AirSenseHelixLanding() {
     () => typeof window !== 'undefined' && window.innerWidth < 720,
   );
   const [plates, setPlates] = React.useState<AirSensePlate[]>([]);
-  const [insetPlate, setInsetPlate] = React.useState<string>('');
 
   // Load local bundled fonts once, then render deterministic telemetry canvas plates
   React.useEffect(() => {
@@ -702,7 +674,6 @@ export function AirSenseHelixLanding() {
     const init = () => {
       if (!live) return;
       setPlates(generateAirSensePlates());
-      setInsetPlate(buildHeroInsetPlate());
       setReady(true);
     };
 
@@ -744,7 +715,6 @@ export function AirSenseHelixLanding() {
     const screw = screwRef.current;
     const l1 = l1Ref.current;
     const l2 = l2Ref.current;
-    const port = portRef.current;
     const countEl = countRef.current;
     const foot = footRef.current;
     const grid = gridRef.current;
@@ -759,7 +729,6 @@ export function AirSenseHelixLanding() {
       !screw ||
       !l1 ||
       !l2 ||
-      !port ||
       !countEl ||
       !foot ||
       !grid ||
@@ -856,10 +825,8 @@ export function AirSenseHelixLanding() {
       const base = 0.86;
       const lead1 = l1.querySelector('[data-lead]') as HTMLElement | null;
       const o2 = lead1 ? lead1.offsetWidth / 100 : 1.2;
-      const pw = cap * 0.82;
-      const gap = 0.14;
       const lg = cap * 0.18;
-      const bw = Math.max(w1 / 100 + gap + pw, o2 + w2 / 100 + 0.12);
+      const bw = Math.max(w1 / 100, o2 + w2 / 100 + 0.12);
       const bh = cap * 2 + lg;
       const f = Math.min(
         ((mobile ? 0.9 : 0.76) * W) / bw,
@@ -877,11 +844,6 @@ export function AirSenseHelixLanding() {
 
       place(l1, left, topY);
       place(l2, left + o2 * f, topY + capH + lg * f);
-
-      port.style.width = px((pw * f) / s);
-      port.style.height = px((capH * 1.15) / s);
-      port.dataset.x = String((left + (w1 / 100 + gap) * f) / s);
-      port.dataset.y = String((topY - capH * 0.06) / s);
 
       const ch = countEl.offsetHeight;
       const baseline2 = topY + capH * 2 + lg * f;
@@ -950,7 +912,6 @@ export function AirSenseHelixLanding() {
       };
 
       setHead(l1, calm ? 0 : hd.l1 * shift);
-      setHead(port, calm ? 0 : hd.l1 * shift);
       setHead(l2, calm ? 0 : hd.l2 * shift);
 
       const bioT = calm ? 1 - out : seg(p, PHASE.bio[0], PHASE.bio[1]);
@@ -1197,18 +1158,6 @@ export function AirSenseHelixLanding() {
                 </span>
                 {letters(restWords.trimStart(), 0.06 + (firstWord.length + 1) * 0.04)}
               </h1>
-
-              <div ref={portRef} className="ash-port">
-                {insetPlate && (
-                  <img
-                    src={insetPlate}
-                    alt="Vertical plume dispersion cross-section"
-                    width={480}
-                    height={600}
-                    draggable={false}
-                  />
-                )}
-              </div>
 
               <div ref={l2Ref} className="ash-line ash-line--accent" aria-hidden="true">
                 {letters(line2, 0.24)}
