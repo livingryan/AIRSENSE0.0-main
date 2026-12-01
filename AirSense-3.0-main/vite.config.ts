@@ -123,14 +123,10 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          // Isolate heavy route libraries cleanly for mobile and desktop caching
+          // Keep non-React 3D/animation engines isolated to lazy routes; let Vite group React UI libraries safely
           manualChunks(id) {
             if (/node_modules[\\/]three[\\/]/.test(id)) return 'three';
             if (/node_modules[\\/]gsap[\\/]/.test(id)) return 'gsap';
-            if (/node_modules[\\/](leaflet|react-leaflet)[\\/]/.test(id)) return 'leaflet';
-            if (/node_modules[\\/]recharts[\\/]/.test(id)) return 'recharts';
-            if (/node_modules[\\/]@supabase[\\/]/.test(id)) return 'supabase';
-            if (/node_modules[\\/](react-dom|react-router|react-router-dom|react)[\\/]/.test(id)) return 'vendor';
             return undefined;
           },
         },
