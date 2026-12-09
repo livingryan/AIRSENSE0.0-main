@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { LandingPage } from '@/pages/LandingPage';
 import { FullPageLoader } from '@/components/ui/LoadingSpinner';
+import { GrainOverlay, CursorGlow, ScrollProgress } from '@/components/fx';
+import { CommandPalette } from '@/components/ui/CommandPalette';
 
 const LoginPage = lazy(() =>
   import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
@@ -109,7 +111,11 @@ function App() {
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
+          <ScrollProgress />
+          <CursorGlow />
+          <CommandPalette />
           <AppRoutes />
+          <GrainOverlay />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

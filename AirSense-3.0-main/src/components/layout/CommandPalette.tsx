@@ -167,8 +167,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh] animate-overlay-in"
-      style={{ background: 'var(--overlay)' }}
+      className="fixed inset-0 flex items-start justify-center px-4 pt-[10vh] animate-overlay-in"
+      style={{ background: 'var(--overlay)', zIndex: 'var(--z-toast)' }}
       onClick={onClose}
       role="dialog"
       aria-modal="true"

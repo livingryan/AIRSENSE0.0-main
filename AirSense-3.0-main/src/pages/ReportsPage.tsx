@@ -300,7 +300,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="page-shell max-w-4xl space-y-5">
       <PageHeader
         title="Reports"
         description="Generate comprehensive environmental intelligence reports for any location"

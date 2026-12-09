@@ -1807,7 +1807,7 @@ const LANDING_CSS = `
 .as-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .as-eyebrow{font-size:12px;font-family:var(--as-mono);font-weight:600;letter-spacing:.18em;text-transform:uppercase}
 
-.as-head{position:sticky;top:0;z-index:40;height:64px;margin-bottom:-64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 clamp(16px,3cqi,40px);color:var(--as-cream);background:color-mix(in srgb,#0A0808 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);transition:background .5s,color .5s;border-bottom:1px solid rgba(245,236,225,.08)}
+.as-head{position:sticky;top:0;z-index:var(--z-sticky-header);height:64px;margin-bottom:-64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 clamp(16px,3cqi,40px);color:var(--as-cream);background:color-mix(in srgb,#0A0808 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);transition:background .5s,color .5s;border-bottom:1px solid rgba(245,236,225,.08)}
 .as-head.is-solid{background:color-mix(in srgb,var(--as-ink) 90%,transparent);border-bottom-color:rgba(245,236,225,.12)}
 .as-logo{display:inline-flex;align-items:center;gap:10px;font-family:var(--as-display);font-weight:800;font-size:15px;letter-spacing:.2em}
 .as-logo-mark{color:var(--as-accent);transition:transform .5s cubic-bezier(.2,.8,.2,1)}

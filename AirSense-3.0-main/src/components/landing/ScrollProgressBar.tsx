@@ -47,7 +47,8 @@ export function ScrollProgressBar() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 inset-x-0 z-[60] h-[2px] bg-transparent"
+      className="pointer-events-none fixed top-0 inset-x-0 h-[2px] bg-transparent"
+      style={{ zIndex: 'var(--z-toast)' }}
     >
       <div
         className="h-full origin-left bg-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.55)]"

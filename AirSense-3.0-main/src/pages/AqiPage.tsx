@@ -140,7 +140,7 @@ export function AqiPage() {
 
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
+    <div className="page-shell space-y-5">
       <PageHeader
         title="Air quality"
         description="Real-time AQI monitoring across Indian cities"

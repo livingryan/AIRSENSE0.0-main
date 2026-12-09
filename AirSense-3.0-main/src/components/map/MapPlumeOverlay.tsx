@@ -215,7 +215,8 @@ export function MapPlumeOverlay({ nodes, enabled }: MapPlumeOverlayProps) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[350] w-full h-full"
+      className="pointer-events-none absolute inset-0 w-full h-full"
+      style={{ zIndex: 'var(--z-map-canvas)' }}
     />
   );
 }

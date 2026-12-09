@@ -20,7 +20,7 @@ import { navGroups } from '@/config/navigation';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { kbdLabel } from '@/lib/platform';
 import { NotificationCenter } from '@/components/layout/NotificationCenter';
-import { AirSenseLogo, AirSenseSidebarMark } from '@/components/brand/AirSenseMark';
+import { AirSenseLogo } from '@/components/brand/AirSenseLogo';
 
 export function DashboardLayout() {
   const { user, profile, signOut } = useAuth();
@@ -65,13 +65,13 @@ export function DashboardLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[260px] lg:w-[240px] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] transform transition-transform duration-300 ease-out lg:translate-x-0 shadow-lg lg:shadow-none flex flex-col ${
+        className={`app-sidebar fixed inset-y-0 left-0 z-[var(--z-toast)] lg:z-[var(--z-sticky-header)] w-[260px] lg:w-[240px] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] transform transition-transform duration-300 ease-out lg:translate-x-0 shadow-lg lg:shadow-none flex flex-col ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="h-16 flex items-center justify-between px-5 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <AirSenseLogo size="sm" region={false} mark={AirSenseSidebarMark} />
+            <AirSenseLogo variant="full" to="/" ariaLabel="AirSense home" />
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
@@ -146,25 +146,26 @@ export function DashboardLayout() {
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 lg:hidden animate-overlay-in backdrop-blur-sm"
+          className="fixed inset-0 z-[var(--z-sheet)] lg:hidden animate-overlay-in backdrop-blur-sm"
           style={{ background: 'var(--overlay)' }}
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Main column */}
-      <div className="flex-1 lg:ml-[240px] min-w-0 flex flex-col relative z-10">
-        {/* Top bar — compact on phone, command-centric on laptop */}
-        <header className="h-14 lg:h-16 sticky top-0 z-20 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-center px-3 sm:px-6 gap-2 sm:gap-3 transition-colors duration-200">
-          <Link
+      <div className="flex-1 lg:ml-[240px] min-w-0 flex flex-col relative">
+        {/* Top bar — fixed command bar whose height is reserved by --app-topbar-h */}
+        <header
+          data-map-hide-in-focus="true"
+          className="app-commandbar transition-colors duration-200"
+        >
+          <AirSenseLogo
+            variant="mark"
+            size={28}
             to="/"
-            className="lg:hidden flex items-center gap-1.5 mr-0.5 flex-shrink-0"
-            aria-label="AirSense Home"
-          >
-            <span className="grid place-items-center w-8 h-8 rounded-lg bg-[var(--color-primary-bg)] text-[var(--color-primary-contrast)]">
-              <AirSenseSidebarMark className="w-4 h-4" />
-            </span>
-          </Link>
+            ariaLabel="AirSense home"
+            className="lg:hidden mr-0.5 flex-shrink-0"
+          />
 
           {/* Command palette trigger */}
           <button
@@ -191,7 +192,7 @@ export function DashboardLayout() {
           {/* Theme Switcher */}
           <button
             onClick={() => setTheme(isDark ? 'light' : 'dark')}
-            className="btn-ghost !p-2 rounded-xl hover:scale-105 active:scale-95 transition-all text-secondary hover:text-[var(--color-text)]"
+            className="btn-ghost !p-2 rounded-xl flex-shrink-0 hover:scale-105 active:scale-95 transition-all text-secondary hover:text-[var(--color-text)]"
             title="Toggle theme"
             aria-label="Toggle theme"
           >
@@ -206,7 +207,7 @@ export function DashboardLayout() {
           <NotificationCenter />
 
           {/* Profile Menu */}
-          <div data-profile-menu className="relative">
+          <div data-profile-menu className="relative flex-shrink-0">
             <button
               type="button"
               onClick={() => setShowProfile(!showProfile)}
@@ -231,7 +232,7 @@ export function DashboardLayout() {
               />
             </button>
             {showProfile && (
-              <div className="absolute top-full right-0 mt-2 w-60 surface shadow-popover z-50 p-1.5 animate-fade-in rounded-2xl border border-[var(--color-border)]">
+              <div className="absolute top-full right-0 mt-2 w-60 surface shadow-popover z-[var(--z-toast)] p-1.5 animate-fade-in rounded-2xl border border-[var(--color-border)]">
                 <div className="px-3.5 py-3 border-b border-[var(--color-border)]/70">
                   <p className="text-[13px] font-semibold text-[var(--color-text)]">{profile?.full_name || 'AirSense User'}</p>
                   <p className="text-[11px] text-muted truncate mt-0.5">{user?.email}</p>
@@ -256,8 +257,8 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        {/* Page content — safe-area bottom clearance for mobile thumb nav */}
-        <main id="main-content" tabIndex={-1} className="flex-1 px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8 focus:outline-none">
+        {/* Page content — top clearance reserved by .page-shell / .mapshell; safe-area bottom for mobile nav */}
+        <main id="main-content" tabIndex={-1} className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0 focus:outline-none">
           <Outlet />
         </main>
       </div>
@@ -265,7 +266,8 @@ export function DashboardLayout() {
       {/* Mobile thumb-zone bottom tab bar (hidden on laptop/desktop lg+) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--color-sidebar)] border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)] no-print"
+        data-map-hide-in-focus="true"
+        className="fixed bottom-0 inset-x-0 z-[var(--z-sticky-header)] lg:hidden bg-[var(--color-sidebar)] border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)] no-print"
       >
         <div className="grid grid-cols-5 h-16 px-1">
           {[

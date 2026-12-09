@@ -143,7 +143,7 @@
     position: fixed;
     top: -100px;
     left: 1rem;
-    z-index: 100;
+    z-index: var(--z-toast);
     padding: 0.6rem 1rem;
     border-radius: 8px;
     background: var(--color-primary-bg);
@@ -1066,7 +1066,7 @@ html, body, #root {
   left: 1.5rem;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 20;
+  z-index: var(--z-sticky-header);
   display: none;
 }
 

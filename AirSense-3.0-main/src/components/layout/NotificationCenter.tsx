@@ -62,7 +62,10 @@ export function NotificationCenter() {
       </button>
 
       {open && (
-        <div className="absolute top-full right-0 mt-1.5 w-[340px] max-w-[calc(100vw-2rem)] surface shadow-popover z-50 animate-fade-in">
+        <div
+          className="absolute top-full right-0 mt-1.5 w-[340px] max-w-[calc(100vw-2rem)] surface shadow-popover animate-fade-in"
+          style={{ zIndex: 'var(--z-toast)' }}
+        >
           <header className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
             <div>
               <p className="text-[13px] font-semibold tracking-tight">Notifications</p>

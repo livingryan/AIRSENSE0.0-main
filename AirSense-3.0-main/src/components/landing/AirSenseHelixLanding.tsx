@@ -1,11 +1,20 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
   generateAirSensePlates,
   type AirSensePlate,
 } from '@/components/landing/helixPlates';
+import { WindField } from '@/components/fx';
+import { LiveTickerBar } from '@/components/landing/LiveTickerBar';
+import { CityAtlasSection } from '@/components/landing/CityAtlasSection';
+import { AtmosphericScrollScene } from '@/components/landing/AtmosphericScrollScene';
+import { AirSenseLogoMark } from '@/components/brand/AirSenseLogo';
+import { PlumeRibbon } from '@/components/future';
+import { COPY } from '@/config/copy';
+import { INDIA_CITIES } from '@/data/indiaCities';
+import { aqiService } from '@/services/aqiService';
+import { findCityContext } from '@/lib/intelligenceAdapters';
 
 // #region motion math (tuned for desktop and mobile scroll choreography)
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -57,15 +66,6 @@ function gridScrollProgress(p: number) {
   return easeInOut(seg(p, PHASE.gridScroll[0], PHASE.gridScroll[1]));
 }
 // #endregion
-
-const REGIONAL_HUBS = [
-  { city: 'Delhi NCR', zone: 'North Basin', coords: '28.61°N 77.21°E', route: '/map' },
-  { city: 'Mumbai Coast', zone: 'West Littoral', coords: '19.08°N 72.88°E', route: '/map' },
-  { city: 'Ahmedabad', zone: 'Sabarmati Belt', coords: '23.02°N 72.57°E', route: '/aqi' },
-  { city: 'Kolkata', zone: 'Delta Plain', coords: '22.57°N 88.36°E', route: '/aqi' },
-  { city: 'Bengaluru', zone: 'Deccan Plateau', coords: '12.97°N 77.59°E', route: '/weather' },
-  { city: 'Chennai', zone: 'Coromandel Coast', coords: '13.08°N 80.27°E', route: '/weather' },
-] as const;
 
 const px = (v: number) => v.toFixed(2) + 'px';
 
@@ -261,7 +261,7 @@ const CSS = `
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
-  max-width: 28rem;
+  max-width: min(760px, 100%);
 }
 .ash-cta {
   display: inline-flex;
@@ -305,6 +305,7 @@ const CSS = `
 }
 .ash-bio {
   margin: 0;
+  max-width: 28rem;
   font-size: clamp(14px, 1.15vw, 16px);
   font-weight: 400;
   line-height: 1.48;
@@ -642,6 +643,9 @@ const CSS = `
     animation: none;
   }
 }
+.ash-kbd-hint{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--ash-rule);border-radius:999px;background:transparent;color:inherit;font-size:12.5px;cursor:pointer;transition:all 220ms cubic-bezier(.22,1,.36,1)}
+.ash-kbd-hint:hover{border-color:var(--ash-crimson);transform:translateY(-1px)}
+@media (max-width:760px){.ash-kbd-hint span{display:none}}
 `;
 
 export function AirSenseHelixLanding() {
@@ -666,6 +670,29 @@ export function AirSenseHelixLanding() {
     () => typeof window !== 'undefined' && window.innerWidth < 720,
   );
   const [plates, setPlates] = React.useState<AirSensePlate[]>([]);
+  const [liveAqi, setLiveAqi] = React.useState<Record<string, number> | undefined>(undefined);
+
+  React.useEffect(() => {
+    let active = true;
+    aqiService
+      .getAqiObservations()
+      .then((res) => {
+        if (!active || res.isDemo || res.data.length === 0) return;
+        const next: Record<string, number> = {};
+        for (const obs of res.data) {
+          if (!Number.isFinite(obs.aqi) || obs.aqi <= 0) continue;
+          const city = findCityContext(obs.city, obs.state, obs.latitude, obs.longitude);
+          if (city && next[city.id] === undefined) {
+            next[city.id] = Math.round(obs.aqi);
+          }
+        }
+        if (Object.keys(next).length > 0) setLiveAqi(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load local bundled fonts once, then render deterministic telemetry canvas plates
   React.useEffect(() => {
@@ -706,6 +733,18 @@ export function AirSenseHelixLanding() {
 
   const ribbon = React.useMemo(() => plates.slice(0, 12).reverse(), [plates]);
   const tiles = React.useMemo(() => plates.slice(0, 6), [plates]);
+  const liveStats = React.useMemo(() => {
+    const aqis = INDIA_CITIES.map((c) => ({ city: c, aqi: liveAqi?.[c.id] ?? c.seedAqi }));
+    const meanAqi = Math.round(aqis.reduce((s, x) => s + x.aqi, 0) / aqis.length);
+    const highest = aqis.reduce((best, x) => (x.aqi > best.aqi ? x : best), aqis[0]);
+    const elevatedMethaneCount = INDIA_CITIES.filter((c) => c.seedMethanePpb > 2100).length;
+    return {
+      meanAqi,
+      elevatedMethaneCount,
+      highestCityName: highest.city.name,
+      cityCount: INDIA_CITIES.length,
+    };
+  }, [liveAqi]);
 
   React.useEffect(() => {
     const root = rootRef.current;
@@ -1150,6 +1189,7 @@ export function AirSenseHelixLanding() {
         aria-label="AirSense Overview"
       >
         <div ref={stageRef} className="ash-stage" style={{ height: '100svh', width: '100%' }}>
+          <WindField density={1} accentRatio={0.14} fadeOnScroll />
           <div ref={viewRef} className="ash-view">
             <div className="ash-scene">
               <h1 ref={l1Ref} className="ash-line" style={{ margin: 0 }} aria-label="Air over the plume">
@@ -1181,7 +1221,7 @@ export function AirSenseHelixLanding() {
 
           <div ref={countRef} className="ash-count">
             <span className="ash-fade" style={{ display: 'block' }}>
-              ( 06 · 24 stations )
+              {COPY.hero.kicker}
             </span>
           </div>
 
@@ -1217,12 +1257,30 @@ export function AirSenseHelixLanding() {
           <div ref={footRef} className="ash-foot">
             <div className="ash-foot-main ash-fade">
               <Link to="/dashboard" className="ash-cta">
-                <span>Open console</span>
+                <span>{COPY.hero.primary}</span>
                 <span aria-hidden="true">▸</span>
               </Link>
               <p className="ash-bio">
-                Methane plumes, CPCB air quality, and Open-Meteo wind vectors in one field console.
+                {COPY.hero.sub}
               </p>
+              <div className="landing-live-rail" aria-label="National environmental snapshot">
+                <span>
+                  <small>National AQI mean</small>
+                  <strong>{liveStats.meanAqi}</strong>
+                </span>
+                <span>
+                  <small>Methane watch</small>
+                  <strong>{liveStats.elevatedMethaneCount} zones</strong>
+                </span>
+                <span>
+                  <small>Highest load</small>
+                  <strong>{liveStats.highestCityName}</strong>
+                </span>
+                <span>
+                  <small>Field coverage</small>
+                  <strong>{liveStats.cityCount} cities</strong>
+                </span>
+              </div>
             </div>
 
             <div className="ash-foot-right ash-fade">
@@ -1231,11 +1289,15 @@ export function AirSenseHelixLanding() {
           </div>
 
           <nav className="ash-nav ash-fade" aria-label="Main">
-            <Link to="/" className="ash-brand">
-              <svg width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden="true">
-                <path d="M2 1V15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M2 1.5L13 5L2 8.5V1.5Z" fill="#D21319" />
-              </svg>
+            <Link
+              to="/"
+              className="ash-brand aslogo"
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+              }}
+            >
+              <AirSenseLogoMark size={20} />
               <span>AIRSENSE</span>
             </Link>
 
@@ -1251,6 +1313,14 @@ export function AirSenseHelixLanding() {
               <Link to="/map" className="ash-mobile-link">
                 Map
               </Link>
+              <button
+                className="ash-kbd-hint"
+                onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+                aria-label="Open search"
+              >
+                <span>Search</span>
+                <kbd className="fx-kbd">⌘K</kbd>
+              </button>
               <Link to="/dashboard" className="ash-pill-btn">
                 Console
               </Link>
@@ -1258,6 +1328,19 @@ export function AirSenseHelixLanding() {
           </nav>
         </div>
       </section>
+
+      <AtmosphericScrollScene />
+
+      <section className="atmospheric-transition" aria-hidden="true">
+        <PlumeRibbon intensity={0.45} />
+        <div className="atmospheric-transition-line" />
+        <div className="atmospheric-transition-copy font-mono">
+          wind · chemistry · source · risk
+        </div>
+      </section>
+
+      <LiveTickerBar liveAqi={liveAqi} />
+      <CityAtlasSection liveAqi={liveAqi} />
 
       {/* Matching lower editorial index & coordinate footer */}
       <section className="ash-lower" aria-label="Regional station directory">
@@ -1291,35 +1374,26 @@ export function AirSenseHelixLanding() {
             </h2>
             <div className="ash-closing-actions">
               <Link to="/dashboard" className="ash-cta">
-                <span>Open console</span>
+                <span>{COPY.hero.primary}</span>
                 <span aria-hidden="true">▸</span>
               </Link>
               <Link to="/map" className="ash-cta-outline">
-                Live map
+                {COPY.hero.secondary}
               </Link>
             </div>
-          </div>
-
-          <div className="ash-hub-list" role="list">
-            {REGIONAL_HUBS.map((hub) => (
-              <Link key={hub.city} to={hub.route} className="ash-hub-row" role="listitem">
-                <div className="min-w-0 truncate">
-                  <span className="ash-hub-city">{hub.city}</span>
-                  <span className="ash-hub-zone">{hub.zone}</span>
-                </div>
-                <span className="ash-hub-coords">{hub.coords}</span>
-                <ArrowRight className="w-4 h-4 ash-hub-arrow" aria-hidden="true" />
-              </Link>
-            ))}
           </div>
         </div>
 
         <footer className="ash-colophon">
-          <Link to="/" className="ash-brand">
-            <svg width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden="true">
-              <path d="M2 1V15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              <path d="M2 1.5L13 5L2 8.5V1.5Z" fill="#D21319" />
-            </svg>
+          <Link
+            to="/"
+            className="ash-brand aslogo"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+            }}
+          >
+            <AirSenseLogoMark size={20} />
             <span>AIRSENSE</span>
           </Link>
 

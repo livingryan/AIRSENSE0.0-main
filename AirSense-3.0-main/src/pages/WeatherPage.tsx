@@ -123,7 +123,7 @@ export function WeatherPage() {
   }));
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
+    <div className="page-shell space-y-5">
       <PageHeader
         title="Weather"
         description="Atmospheric conditions across the monitoring network"

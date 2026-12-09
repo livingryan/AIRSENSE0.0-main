@@ -1,0 +1,341 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+img, svg, canvas, video { max-width: 100%; display: block; }
+.leaflet-container img, .leaflet-container svg { max-width: none; }
+
+:root {
+  --page-max: 1320px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --stack-gap: clamp(14px, 1.6vw, 22px);
+  --panel-radius: 16px;
+
+  /* Reserved chrome heights */
+  --app-topbar-h: 56px;
+  --app-header-h: 64px;
+
+  /* Unified z-index scale */
+  --z-base: 0;
+  --z-chart-overlay: 1;
+  --z-panel-content: 2;
+  --z-map-canvas: 410;
+  --z-map-vignette: 420;
+  --z-map-chrome: 450;
+  --z-map-rail: 460;
+  --z-sticky-header: 700;
+  --z-command-bar: 800;
+  --z-focus-map: 900;
+  --z-sheet: 980;
+  --z-toast: 1000;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --app-topbar-h: 52px;
+    --app-header-h: 56px;
+  }
+}
+
+/* The fixed command/search bar */
+.app-commandbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--app-topbar-h);
+  z-index: var(--z-command-bar);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 clamp(12px, 3vw, 24px);
+  background: color-mix(in srgb, var(--ash-bg, var(--color-surface)) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ash-rule, var(--color-border));
+}
+
+@media (min-width: 1024px) {
+  .dashboard-shell .app-commandbar {
+    left: 240px;
+    gap: 12px;
+    padding: 0 var(--gutter);
+  }
+}
+
+/* Everything below it starts under it, never behind it */
+.page-shell {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding:
+    calc(var(--app-topbar-h) + clamp(14px, 2.4vw, 26px))
+    var(--gutter)
+    clamp(48px, 7vw, 90px);
+}
+
+/* Page header row: title left, actions right, never clipped */
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: clamp(12px, 2vw, 24px);
+  flex-wrap: wrap;
+  margin-bottom: clamp(16px, 2.4vw, 26px);
+  min-width: 0;
+}
+
+.page-head-copy { min-width: 0; flex: 1 1 320px; }
+.page-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; }
+
+.page-head-sub {
+  margin: 6px 0 0;
+  font-size: var(--t-sm);
+  opacity: 0.72;
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+}
+
+/* Dense auto-fit grid: panels grow to fill, never leave a lonely column */
+.auto-grid {
+  display: grid;
+  gap: var(--stack-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  grid-auto-rows: minmax(0, auto);
+  align-items: stretch;
+}
+
+/* Flex and grid children must be allowed to shrink, or they push siblings */
+.auto-grid > *,
+.holo > *,
+.page-shell > * {
+  min-width: 0;
+}
+
+.auto-grid > * {
+  min-height: 0;
+}
+
+/* Long station names and source labels must wrap, not overflow */
+.holo-title, .page-title, .cc-head strong, .flux-regime {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* No component may be absolutely positioned without a positioned ancestor */
+.holo, .flux-ridge, .mapshell, .scene-pin, .cc-picker { position: relative; }
+
+/* Span helpers for emphasis panels */
+.span-2 { grid-column: span 2; }
+.span-full { grid-column: 1 / -1; }
+
+@media (max-width: 720px) {
+  .span-2, .span-full { grid-column: 1 / -1; }
+}
+
+/* Every holo panel fills its cell top to bottom with paint containment */
+.holo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.holo-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Charts and canvases stretch to the panel, never collapse to zero height */
+.holo-body > .flux-ridge,
+.holo-body > .fill {
+  flex: 1 1 auto;
+  min-height: 180px;
+}
+
+.flux-stats,
+.mission-rail {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+/* Part D.2 — Animated AirSense Logo */
+.aslogo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--ash-fg, var(--color-text));
+  line-height: 1;
+}
+
+.aslogo-mark { display: block; overflow: visible; flex: none; }
+
+.aslogo-ribbon,
+.aslogo-arc {
+  stroke-dasharray: 80;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aslogo:hover .aslogo-ribbon { stroke-dashoffset: 80; animation: aslogoDraw 1.1s ease forwards; }
+.aslogo:hover .aslogo-arc { stroke-dashoffset: 80; animation: aslogoDraw 1.1s ease 0.08s forwards; }
+
+@keyframes aslogoDraw {
+  from { stroke-dashoffset: 80; }
+  to { stroke-dashoffset: 0; }
+}
+
+.aslogo-pulse { transform-origin: 24px 10px; opacity: 0; }
+.aslogo:hover .aslogo-pulse { animation: aslogoPulse 1.4s ease-out infinite; }
+
+@keyframes aslogoPulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+
+.aslogo-word {
+  font-family: var(--font-display);
+  font-size: clamp(16px, 2vw, 19px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.aslogo-word-em { color: var(--ash-crimson, var(--color-primary-bg)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .aslogo-ribbon, .aslogo-arc { transition: none; }
+  .aslogo:hover .aslogo-ribbon,
+  .aslogo:hover .aslogo-arc,
+  .aslogo:hover .aslogo-pulse { animation: none; }
+}
+
+/* Part E.3 — Pinned Atmospheric Scroll Scene */
+.scene {
+  position: relative;
+  height: 420vh;
+  background: var(--ash-bg, var(--color-bg));
+  color: var(--ash-fg, var(--color-text));
+  --p: 0;
+}
+
+.scene-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.scene-field {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(130% 80% at 50% calc(50% - var(--p) * 20%),
+      color-mix(in srgb, var(--ash-crimson, var(--color-primary-bg)) calc(6% + var(--p) * 8%), transparent),
+      transparent 60%),
+    var(--ash-bg, var(--color-bg));
+  transform: scale(calc(1 + var(--p) * 0.08));
+  transition: none;
+}
+
+.scene-stages {
+  position: relative;
+  width: min(760px, 86vw);
+  min-height: 220px;
+  z-index: 2;
+}
+
+.scene-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(40px);
+  pointer-events: none;
+  --start: calc(var(--i) * 0.25);
+  --local: calc((var(--p) - var(--start)) / 0.25);
+  --in: clamp(0, calc(var(--local) / 0.25), 1);
+  --out: clamp(0, calc((1 - var(--local)) / 0.25), 1);
+  --vis: min(var(--in), var(--out));
+  opacity: var(--vis);
+  transform: translateY(calc((1 - var(--vis)) * 40px));
+}
+
+.scene-kicker { opacity: 0.55; }
+
+.scene-title {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 6vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.scene-body {
+  font-size: clamp(15px, 2vw, 19px);
+  max-width: 46ch;
+  opacity: 0.78;
+  margin: 0;
+}
+
+.scene-progress {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 3;
+}
+
+.scene-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ash-fg, var(--color-text)) 40%, transparent);
+  --on: clamp(0, calc((var(--p) - var(--i) * 0.25) / 0.25), 1);
+  background: color-mix(in srgb, var(--ash-crimson, var(--color-primary-bg)) calc(var(--on) * 100%), transparent);
+}
+
+.scene-rail {
+  position: absolute;
+  right: 28px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ash-rule, var(--color-border));
+  z-index: 3;
+}
+
+.scene-rail-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--p) * 100%);
+  background: var(--ash-crimson, var(--color-primary-bg));
+}
+
+@media (max-width: 720px) {
+  .scene { height: 360vh; }
+  .scene-rail { display: none; }
+  .scene-title { font-size: clamp(28px, 9vw, 44px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene { height: auto; }
+  .scene-pin { position: relative; height: auto; padding: 60px 0; display: block; }
+  .scene-stages { position: static; display: flex; flex-direction: column; gap: 64px; margin: 0 auto; min-height: 0; }
+  .scene-stage { position: static; opacity: 1; transform: none; pointer-events: auto; }
+  .scene-field { position: absolute; }
+}

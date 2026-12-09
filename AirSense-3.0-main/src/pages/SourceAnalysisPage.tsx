@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { methaneService } from '@/services/methaneService';
 import { aqiService } from '@/services/aqiService';
 import { weatherService } from '@/services/weatherService';
 import { aiService } from '@/services/aiService';
 import type { Hotspot, AqiObservation, WeatherObservation, AIAnalysisResult } from '@/types';
 import { SOURCE_TYPE_LABELS, RISK_COLORS, SOURCE_CONTEXTS } from '@/data/indiaData';
+import { INDIA_CITIES, CORRIDOR_LABEL, type IndiaCity } from '@/data/indiaCities';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { DemoBadge } from '@/components/ui/DemoBadge';
@@ -12,6 +13,22 @@ import { Panel } from '@/components/ui/Panel';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBar } from '@/components/ui/ConfidenceBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import {
+  CorridorCompare,
+  PollutionRose,
+  SourceApportionmentPanel,
+  type CompareRow,
+  type RoseSample,
+} from '@/components/intel';
+import { analyseSource } from '@/intelligence';
+import { useSourceAnalysis } from '@/hooks/useIntelligence';
+import {
+  findCityContext,
+  sourceTypeToClass,
+  toAirReading,
+  toMetReading,
+} from '@/lib/intelligenceAdapters';
+import { COPY } from '@/config/copy';
 
 export function SourceAnalysisPage() {
   usePageTitle('Source analysis');
@@ -52,6 +69,101 @@ export function SourceAnalysisPage() {
     }
   }, [selectedHotspot, aqiData, weatherData]);
 
+  const matchedAqi = useMemo(() => {
+    if (!selectedHotspot) return null;
+    const baseName = selectedHotspot.name.split(' Zone')[0].trim().toLowerCase();
+    return (
+      aqiData.find(
+        (a) => a.city.toLowerCase() === baseName || (selectedHotspot.state && a.state === selectedHotspot.state),
+      ) ?? null
+    );
+  }, [selectedHotspot, aqiData]);
+
+  const matchedWeather = useMemo(() => {
+    if (!selectedHotspot) return null;
+    const baseName = selectedHotspot.name.split(' Zone')[0].trim().toLowerCase();
+    return (
+      weatherData.find(
+        (w) => w.city.toLowerCase() === baseName || (selectedHotspot.state && w.state === selectedHotspot.state),
+      ) ?? null
+    );
+  }, [selectedHotspot, weatherData]);
+
+  const cityContext = useMemo(
+    () =>
+      selectedHotspot
+        ? findCityContext(
+            selectedHotspot.name,
+            selectedHotspot.state,
+            selectedHotspot.latitude,
+            selectedHotspot.longitude,
+          )
+        : undefined,
+    [selectedHotspot],
+  );
+
+  const airReading = useMemo(
+    () => toAirReading(matchedAqi, selectedHotspot),
+    [matchedAqi, selectedHotspot],
+  );
+  const metReading = useMemo(() => toMetReading(matchedWeather), [matchedWeather]);
+  const apportionment = useSourceAnalysis(airReading, metReading, {
+    dominantSource:
+      sourceTypeToClass(selectedHotspot?.probable_source) ?? cityContext?.dominantSource,
+  });
+
+  const methaneRoseSamples = useMemo<RoseSample[]>(() => {
+    const out: RoseSample[] = [];
+    for (const h of hotspots) {
+      const wx = weatherData.find(
+        (w) =>
+          (h.state && w.state === h.state) ||
+          h.name.toLowerCase().includes(w.city.toLowerCase()),
+      );
+      if (wx && typeof wx.wind_direction === 'number' && Number.isFinite(wx.wind_direction)) {
+        out.push({
+          windDir: wx.wind_direction,
+          value: Math.max(0, h.methane_index - 1900),
+        });
+      }
+    }
+    return out;
+  }, [hotspots, weatherData]);
+
+  const compareRowsFor = (cityA: IndiaCity, cityB: IndiaCity): CompareRow[] => {
+    const snapshotFor = (city: IndiaCity) => {
+      const aqiObs = aqiData.find(
+        (a) => a.city.toLowerCase() === city.name.toLowerCase() || a.state === city.state,
+      );
+      const wxObs = weatherData.find(
+        (w) => w.city.toLowerCase() === city.name.toLowerCase() || w.state === city.state,
+      );
+      const hs = hotspots.find(
+        (h) => h.name.toLowerCase().includes(city.name.toLowerCase()) || h.state === city.state,
+      );
+      const reading = toAirReading(aqiObs, hs);
+      const met = toMetReading(wxObs);
+      const src =
+        reading && met ? analyseSource(reading, met, { dominantSource: city.dominantSource }) : null;
+      return {
+        aqi: aqiObs ? Math.round(aqiObs.aqi) : city.seedAqi,
+        methane: hs ? Math.round(hs.methane_index) : city.seedMethanePpb,
+        source: src ? COPY.sourceLabels[src.dominant.source] : COPY.sourceLabels[city.dominantSource],
+        wind: wxObs?.wind_speed != null ? `${Math.round(wxObs.wind_speed)} km/h` : '—',
+        corridor: CORRIDOR_LABEL[city.corridor],
+      };
+    };
+    const sA = snapshotFor(cityA);
+    const sB = snapshotFor(cityB);
+    return [
+      { label: 'AQI', a: sA.aqi, b: sB.aqi, worseIsHigh: true },
+      { label: 'CH₄ (ppb)', a: sA.methane, b: sB.methane, worseIsHigh: true },
+      { label: 'Dominant source', a: sA.source, b: sB.source },
+      { label: 'Wind', a: sA.wind, b: sB.wind },
+      { label: 'Corridor', a: sA.corridor, b: sB.corridor },
+    ];
+  };
+
   if (loading) return <LoadingSpinner label="Loading source analysis…" />;
 
   const sources = analysis?.probableSources ?? [];
@@ -61,7 +173,7 @@ export function SourceAnalysisPage() {
   const demoLabel = demoFlags.hotspots && hasLiveWeatherOrAqi ? 'CH₄ catalog' : undefined;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
+    <div className="page-shell space-y-5">
       <PageHeader
         title="Source analysis"
         description="Probable methane emission source attribution for each hotspot"
@@ -124,6 +236,9 @@ export function SourceAnalysisPage() {
 
         {/* Analysis — first on mobile */}
         <div className="order-1 lg:order-2 lg:col-span-2 space-y-4">
+          <SourceApportionmentPanel data={apportionment} />
+          <p className="text-xs text-muted px-1">{COPY.source.methodNote}</p>
+
           {selectedHotspot && analysis ? (
             <>
               <Panel className="animate-fade-up">
@@ -236,6 +351,15 @@ export function SourceAnalysisPage() {
           )}
         </div>
       </div>
+
+      <section className="auto-grid" aria-label="Wind sector and corridor comparison">
+        <PollutionRose samples={methaneRoseSamples} metric="CH₄ anomaly" />
+        <CorridorCompare
+          defaultA={INDIA_CITIES[0]}
+          defaultB={INDIA_CITIES.find((c) => c.id === 'mumbai') ?? INDIA_CITIES[1]}
+          rowsFor={compareRowsFor}
+        />
+      </section>
     </div>
   );
 }

@@ -1,22 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import {
-  Line,
-  ComposedChart,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Area,
-  ReferenceLine,
-} from 'recharts';
 import { methaneService } from '@/services/methaneService';
-import { aqiService } from '@/services/aqiService';
-import { weatherService } from '@/services/weatherService';
+import { aqiService, type AqiTrendPoint } from '@/services/aqiService';
+import { weatherService, type WeatherTrendPoint } from '@/services/weatherService';
 import { predictionService } from '@/services/predictionService';
-import type { Hotspot, PredictionResult } from '@/types';
+import type { AqiObservation, Hotspot, PredictionResult, WeatherObservation } from '@/types';
 import { RISK_COLORS } from '@/data/indiaData';
+import { INDIA_CITIES, CORRIDOR_LABEL, type IndiaCity } from '@/data/indiaCities';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
 import { DemoBadge } from '@/components/ui/DemoBadge';
@@ -26,24 +16,41 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfidenceBar } from '@/components/ui/ConfidenceBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useChartTheme } from '@/components/ui/chartTheme';
+import { CorridorCompare, RiskForecastStrip, type CompareRow } from '@/components/intel';
+import { MethaneFluxModule } from '@/components/methane';
+import { useForecast } from '@/hooks/useIntelligence';
+import { COPY } from '@/config/copy';
+import {
+  findCityContext,
+  toAirHistory,
+  toMetForecast,
+  toMethaneSamples,
+} from '@/lib/intelligenceAdapters';
 
 export function PredictionsPage() {
   usePageTitle('Predictions');
-  const chartTheme = useChartTheme();
   const [horizon, setHorizon] = useState<'24h' | '72h' | '7d'>('7d');
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [trend, setTrend] = useState<{ date: string; value: number }[]>([]);
-  const [forecast, setForecast] = useState<{ date: string; value: number; forecast: boolean }[]>([]);
+  const [aqiTrend, setAqiTrend] = useState<AqiTrendPoint[]>([]);
+  const [weatherTrend, setWeatherTrend] = useState<WeatherTrendPoint[]>([]);
+  const [aqiList, setAqiList] = useState<AqiObservation[]>([]);
+  const [wxList, setWxList] = useState<WeatherObservation[]>([]);
   const [demoFlags, setDemoFlags] = useState({ hotspots: false, trend: false, aqi: false, weather: false });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
-      const res = await methaneService.getHotspots();
+      const [res, aqiAll, wxAll] = await Promise.all([
+        methaneService.getHotspots(),
+        aqiService.getAqiObservations(),
+        weatherService.getWeatherObservations(),
+      ]);
       setHotspots(res.data);
+      setAqiList(aqiAll.data);
+      setWxList(wxAll.data);
       setSelectedHotspot(res.data[0] ?? null);
       setDemoFlags((prev) => ({ ...prev, hotspots: res.isDemo }));
       setLoading(false);
@@ -63,10 +70,16 @@ export function PredictionsPage() {
       );
       setTrend(trendRes.data);
 
-      const [aqiRes, wxRes] = await Promise.all([
+      const cityQuery =
+        selectedHotspot.name.split(' Zone')[0].trim() || selectedHotspot.state || 'Delhi';
+      const [aqiRes, wxRes, aqiTrendRes, wxTrendRes] = await Promise.all([
         aqiService.getAqiByCity(selectedHotspot.state ?? ''),
         weatherService.getWeatherByCity(selectedHotspot.state ?? ''),
+        aqiService.getAqiTrend(cityQuery, 14),
+        weatherService.getWeatherTrend(cityQuery, 24),
       ]);
+      setAqiTrend(aqiTrendRes.data);
+      setWeatherTrend(wxTrendRes.data);
 
       setDemoFlags((prev) => ({
         ...prev,
@@ -83,45 +96,77 @@ export function PredictionsPage() {
         location: selectedHotspot.name,
       });
       setPrediction(result);
-
-      // Generate 7-day forecast
-      const lastValue = trendRes.data[trendRes.data.length - 1]?.value ?? selectedHotspot.methane_index;
-      const fc: { date: string; value: number; forecast: boolean }[] = trendRes.data.map((d) => ({ ...d, forecast: false }));
-      const trendDir = result.trend === 'increasing' ? 1 : result.trend === 'decreasing' ? -1 : 0;
-      for (let i = 1; i <= 7; i++) {
-        const date = new Date(Date.now() + i * 86400000);
-        fc.push({
-          date: date.toISOString().split('T')[0],
-          value: Math.round(lastValue + trendDir * i * 15 + (Math.sin(i) * 10)),
-          forecast: true,
-        });
-      }
-      setForecast(fc);
     }
     analyze();
   }, [selectedHotspot]);
+
+  const cityContext = useMemo(
+    () =>
+      selectedHotspot
+        ? findCityContext(
+            selectedHotspot.name,
+            selectedHotspot.state,
+            selectedHotspot.latitude,
+            selectedHotspot.longitude,
+          )
+        : undefined,
+    [selectedHotspot],
+  );
+  const airHistory = useMemo(() => toAirHistory(aqiTrend), [aqiTrend]);
+  const metForecast = useMemo(() => toMetForecast(weatherTrend), [weatherTrend]);
+  const riskForecast = useForecast(airHistory, metForecast, cityContext?.seedAqi ?? 150);
+  const methaneSamples = useMemo(() => {
+    const sliceCount = horizon === '24h' ? 7 : horizon === '72h' ? 14 : 30;
+    return toMethaneSamples(trend.slice(-sliceCount));
+  }, [trend, horizon]);
 
   if (loading) return <LoadingSpinner label="Loading predictions…" />;
 
   const TrendIcon = prediction?.trend === 'increasing' ? TrendingUp : prediction?.trend === 'decreasing' ? TrendingDown : Minus;
   const trendColor = prediction?.trend === 'increasing' ? 'text-danger-500' : prediction?.trend === 'decreasing' ? 'text-success-500' : 'text-muted';
 
-  // Split series: solid history, dashed forecast sliced by selected horizon
-  const horizonDays = horizon === '24h' ? 1 : horizon === '72h' ? 3 : 7;
-  const trimmedForecast = forecast.filter((d) => !d.forecast).concat(forecast.filter((d) => d.forecast).slice(0, horizonDays));
-  const chartData = trimmedForecast.map((d) => ({
-    date: d.date,
-    hist: d.forecast ? null : d.value,
-    fc: d.forecast ? d.value : null,
-  }));
-  const lastHistoryDate = trend[trend.length - 1]?.date;
   const isMethaneDemo = demoFlags.hotspots || demoFlags.trend;
   const isAnyDemo = isMethaneDemo || demoFlags.aqi || demoFlags.weather;
   const demoLabel =
     isMethaneDemo && (!demoFlags.aqi || !demoFlags.weather) ? 'CH₄ catalog' : undefined;
 
+  const compareRowsFor = (cityA: IndiaCity, cityB: IndiaCity): CompareRow[] => {
+    const metricsFor = (city: IndiaCity) => {
+      const obs = aqiList.find(
+        (a) => a.city.toLowerCase() === city.name.toLowerCase() || a.state === city.state,
+      );
+      const wx = wxList.find(
+        (w) => w.city.toLowerCase() === city.name.toLowerCase() || w.state === city.state,
+      );
+      const wind = wx?.wind_speed ?? null;
+      const aqi = obs ? Math.round(obs.aqi) : city.seedAqi;
+      const outlook =
+        wind !== null && wind < 6
+          ? 'Accumulation risk'
+          : wind !== null && wind > 14
+            ? 'Dispersion active'
+            : 'Steady baseline';
+      return {
+        aqi,
+        ch4: city.seedMethanePpb,
+        source: COPY.sourceLabels[city.dominantSource],
+        corridor: CORRIDOR_LABEL[city.corridor],
+        outlook,
+      };
+    };
+    const mA = metricsFor(cityA);
+    const mB = metricsFor(cityB);
+    return [
+      { label: 'Current AQI', a: mA.aqi, b: mB.aqi, worseIsHigh: true },
+      { label: 'CH₄ baseline (ppb)', a: mA.ch4, b: mB.ch4, worseIsHigh: true },
+      { label: '7-day dispersion', a: mA.outlook, b: mB.outlook },
+      { label: 'Dominant source', a: mA.source, b: mB.source },
+      { label: 'Corridor', a: mA.corridor, b: mB.corridor },
+    ];
+  };
+
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
+    <div className="page-shell space-y-5">
       <PageHeader
         title="Predictions"
         description="Environmental risk projection from historical trends and current conditions"
@@ -184,6 +229,8 @@ export function PredictionsPage() {
 
         {/* Prediction — first on mobile */}
         <div className="order-1 lg:order-2 lg:col-span-2 space-y-4">
+          <RiskForecastStrip data={riskForecast} />
+
           {selectedHotspot && prediction ? (
             <>
               <SpotlightCard className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-panel animate-fade-up">
@@ -283,50 +330,12 @@ export function PredictionsPage() {
                 )}
               </SpotlightCard>
 
-              <Panel
-                title={`Historical data & ${horizon} forecast`}
-                description={`${selectedHotspot.name} · methane ${selectedHotspot.methane_unit}`}
-                className="animate-fade-up"
-              >
-                <ResponsiveContainer width="100%" height={240}>
-                  <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: -14 }}>
-                    <defs>
-                      <linearGradient id="histGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={chartTheme.colors.primarySoft} />
-                        <stop offset="100%" stopColor={chartTheme.colors.primary} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke={chartTheme.gridStroke} vertical={false} />
-                    <XAxis dataKey="date" tick={chartTheme.tick} axisLine={chartTheme.axisLine} tickLine={false} interval={5} dy={4} />
-                    <YAxis tick={chartTheme.tick} axisLine={false} tickLine={false} width={36} domain={['dataMin - 40', 'dataMax + 60']} />
-                    <Tooltip
-                      contentStyle={chartTheme.tooltipContentStyle}
-                      itemStyle={chartTheme.tooltipItemStyle}
-                      labelStyle={chartTheme.tooltipLabelStyle}
-                      cursor={{ stroke: 'var(--color-border-strong)' }}
-                    />
-                    {lastHistoryDate && (
-                      <ReferenceLine
-                        x={lastHistoryDate}
-                        stroke="var(--color-border-strong)"
-                        strokeDasharray="3 3"
-                        label={{ value: 'Forecast', position: 'insideTopRight', fill: 'var(--color-text-muted)', fontSize: 10 }}
-                      />
-                    )}
-                    <Area type="monotone" dataKey="hist" stroke={chartTheme.colors.primary} strokeWidth={1.75} fill="url(#histGrad)" name="Methane (ppb)" connectNulls={false} />
-                    <Line type="monotone" dataKey="fc" stroke={chartTheme.colors.prediction} strokeWidth={1.75} strokeDasharray="5 4" dot={false} name="Forecast (ppb)" connectNulls />
-                  </ComposedChart>
-                </ResponsiveContainer>
-
-                <div className="flex gap-5 mt-3 pt-3 border-t border-[var(--color-border)]">
-                  <span className="flex items-center gap-1.5 mono-label uppercase text-muted">
-                    <span className="w-3.5 h-[2px] rounded bg-primary-500" /> Historical
-                  </span>
-                  <span className="flex items-center gap-1.5 mono-label uppercase text-muted">
-                    <span className="w-3.5 border-t-2 border-dashed border-prediction-500" style={{ height: 0 }} /> Forecast
-                  </span>
-                </div>
-              </Panel>
+              <MethaneFluxModule
+                samples={methaneSamples}
+                met={metForecast}
+                stationName={selectedHotspot.name}
+                dataState={isMethaneDemo ? 'demo' : 'live'}
+              />
 
               <div className="flex items-start gap-2 px-1">
                 <span className="status-dot bg-warning-500 mt-[7px] flex-shrink-0" />
@@ -345,6 +354,14 @@ export function PredictionsPage() {
           )}
         </div>
       </div>
+
+      <section className="auto-grid" aria-label="Corridor trend comparison">
+        <CorridorCompare
+          defaultA={INDIA_CITIES[0]}
+          defaultB={INDIA_CITIES.find((c) => c.id === 'kolkata') ?? INDIA_CITIES[1]}
+          rowsFor={compareRowsFor}
+        />
+      </section>
     </div>
   );
 }

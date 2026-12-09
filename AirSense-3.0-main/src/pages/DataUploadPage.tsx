@@ -239,7 +239,7 @@ export function DataUploadPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="page-shell max-w-4xl space-y-5">
       <PageHeader
         title="Data upload"
         description="Import CSV or JSON environmental datasets for analysis"

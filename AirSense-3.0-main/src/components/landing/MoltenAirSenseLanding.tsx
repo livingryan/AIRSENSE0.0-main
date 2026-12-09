@@ -181,7 +181,7 @@ const CSS =
   '.as-mit-root{position:relative;width:100%;background:#070B12;color:#E2E8F0;font-family:var(--font-body);overflow-x:clip}' +
   '.as-mit-root *{box-sizing:border-box}' +
   '.as-mit-hero{position:relative;height:100svh;min-height:600px;overflow:hidden;isolation:isolate;background:#070B12}' +
-  '.as-mit-nav{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:clamp(16px,2.2vw,28px) clamp(18px,2.8vw,40px);pointer-events:none}' +
+  '.as-mit-nav{position:absolute;left:0;right:0;top:0;z-index:var(--z-sticky-header);display:flex;align-items:center;justify-content:space-between;padding:clamp(16px,2.2vw,28px) clamp(18px,2.8vw,40px);pointer-events:none}' +
   '.as-mit-nav a{pointer-events:auto}' +
   '.as-mit-pills{display:flex;gap:8px}' +
   '.as-mit-pill{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#CBD5E1;text-decoration:none;border:1px solid rgba(148,163,184,.35);border-radius:999px;padding:7px 14px;transition:background .2s,color .2s,border-color .2s}' +

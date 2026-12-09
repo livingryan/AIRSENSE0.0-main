@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, ChevronDown, Mail, MailOpen } from 'lucide-react';
 import { alertService } from '@/services/alertService';
-import type { EnvironmentalAlert } from '@/types';
+import { aqiService } from '@/services/aqiService';
+import { weatherService } from '@/services/weatherService';
+import { methaneService } from '@/services/methaneService';
+import type { AqiObservation, EnvironmentalAlert, Hotspot, WeatherObservation } from '@/types';
 import { SEVERITY_COLORS } from '@/data/indiaData';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageHeader, MetaLine } from '@/components/ui/PageHeader';
@@ -13,6 +16,15 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SeverityBadge } from '@/components/ui/Badges';
 import { timeAgo } from '@/lib/format';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { AlertConsole } from '@/components/intel';
+import { useAlerts } from '@/hooks/useIntelligence';
+import { analyseSource, type RuleContext } from '@/intelligence';
+import {
+  findCityContext,
+  sourceTypeToClass,
+  toAirReading,
+  toMetReading,
+} from '@/lib/intelligenceAdapters';
 
 const FILTERS = ['all', 'critical', 'high', 'medium', 'low'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -24,6 +36,10 @@ export function AlertsPage() {
   usePageTitle('Alerts');
   const navigate = useNavigate();
   const [alerts, setAlerts] = useState<EnvironmentalAlert[]>([]);
+  const [aqiObservations, setAqiObservations] = useState<AqiObservation[]>([]);
+  const [weatherObservations, setWeatherObservations] = useState<WeatherObservation[]>([]);
+  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
+  const [ackedIntelIds, setAckedIntelIds] = useState<string[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
@@ -33,13 +49,61 @@ export function AlertsPage() {
 
   useEffect(() => {
     async function load() {
-      const res = await alertService.getAlerts();
+      const [res, aqiRes, wxRes, hsRes] = await Promise.all([
+        alertService.getAlerts(),
+        aqiService.getAqiObservations(),
+        weatherService.getWeatherObservations(),
+        methaneService.getHotspots(),
+      ]);
       setAlerts(res.data);
+      setAqiObservations(aqiRes.data);
+      setWeatherObservations(wxRes.data);
+      setHotspots(hsRes.data);
       setIsDemo(res.isDemo);
       setLoading(false);
     }
     load();
   }, []);
+
+  const ruleContexts = useMemo<RuleContext[]>(() => {
+    return aqiObservations.slice(0, 12).flatMap((obs) => {
+      const cityCtx = findCityContext(obs.city, obs.state, obs.latitude, obs.longitude);
+      const matchedHotspot = hotspots.find(
+        (h) =>
+          (obs.state && h.state === obs.state) ||
+          h.name.toLowerCase().includes(obs.city.toLowerCase()),
+      );
+      const reading = toAirReading(obs, matchedHotspot);
+      if (!reading) return [];
+      const matchedWx = weatherObservations.find(
+        (w) =>
+          w.city.toLowerCase() === obs.city.toLowerCase() ||
+          (obs.state && w.state === obs.state),
+      );
+      const met = toMetReading(matchedWx);
+      const source = met
+        ? analyseSource(reading, met, {
+            dominantSource:
+              sourceTypeToClass(matchedHotspot?.probable_source) ?? cityCtx?.dominantSource,
+          })
+        : undefined;
+      return [
+        {
+          cityId: cityCtx?.id ?? obs.city.toLowerCase().replace(/\s+/g, '-'),
+          cityName: obs.city,
+          current: reading,
+          source,
+          now: reading.timestamp,
+        },
+      ];
+    });
+  }, [aqiObservations, weatherObservations, hotspots]);
+
+  const computedAlerts = useAlerts(ruleContexts);
+  const visibleIntelAlerts = useMemo(
+    () => computedAlerts.filter((a) => !ackedIntelIds.includes(a.id)),
+    [computedAlerts, ackedIntelIds],
+  );
 
   const effectiveRead = (alert: EnvironmentalAlert) => readOverrides[alert.id] ?? alert.is_read;
 
@@ -85,7 +149,7 @@ export function AlertsPage() {
   if (loading) return <LoadingSpinner label="Loading alerts…" />;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="page-shell space-y-5">
       <PageHeader
         title="Alert center"
         description="Automated notifications for methane events, poor air quality and unusual patterns"
@@ -99,6 +163,13 @@ export function AlertsPage() {
               </button>
             )}
           </div>
+        }
+      />
+
+      <AlertConsole
+        alerts={visibleIntelAlerts}
+        onAcknowledge={(id) =>
+          setAckedIntelIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
         }
       />
 

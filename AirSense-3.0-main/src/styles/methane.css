@@ -1,0 +1,256 @@
+.flux-panel { container-type: inline-size; }
+
+.flux-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.flux-regime {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  line-height: 1.1;
+}
+
+.flux-regime--extreme-release,
+.flux-regime--sustained-source { color: var(--ash-crimson, var(--color-primary-bg)); }
+
+.flux-read { text-align: right; min-width: 170px; }
+
+.flux-read-v {
+  display: block;
+  font-size: clamp(26px, 6vw, 38px);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.flux-read-v small {
+  font-size: 0.38em;
+  opacity: 0.55;
+  margin-left: 4px;
+  letter-spacing: 0.08em;
+}
+
+.flux-read-sub { display: block; font-size: 11px; opacity: 0.62; margin-top: 5px; }
+.flux-read-t { display: block; font-size: 10px; opacity: 0.45; margin-top: 2px; }
+
+.flux-interp {
+  font-size: var(--t-sm);
+  opacity: 0.74;
+  margin: 0 0 16px;
+  padding-left: 11px;
+  border-left: 2px solid color-mix(in srgb, var(--ash-crimson, var(--color-primary-bg)) 45%, transparent);
+}
+
+.flux-empty {
+  font-size: var(--t-sm);
+  opacity: 0.6;
+  padding: 26px 0;
+  text-align: center;
+  border: 1px dashed var(--ash-rule, var(--color-border));
+  border-radius: 10px;
+}
+
+.flux-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.flux-tabs::-webkit-scrollbar { display: none; }
+
+.flux-tab {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--ash-rule, var(--color-border));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
+  min-height: 34px;
+}
+
+.flux-tab:hover { border-color: color-mix(in srgb, var(--ash-crimson, var(--color-primary-bg)) 50%, var(--ash-rule, var(--color-border))); }
+
+.flux-tab.is-active {
+  background: var(--ash-fg, var(--color-text));
+  border-color: var(--ash-fg, var(--color-text));
+  color: var(--ash-bg, var(--color-bg));
+}
+
+.flux-ridge {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 180px;      /* overridden per instance by the inline minHeight */
+  height: auto;
+  overflow: hidden;       /* nothing escapes the chart box, ever */
+  contain: paint;         /* paint containment: children cannot render outside */
+  touch-action: pan-y;
+  cursor: crosshair;
+  isolation: isolate;
+}
+
+.flux-ridge-base,
+.flux-ridge-overlay {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flux-ridge-base { z-index: var(--z-base); }
+.flux-ridge-overlay { z-index: var(--z-chart-overlay); pointer-events: none; }
+
+.flux-stats {
+  position: relative;
+  z-index: var(--z-panel-content);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 1px;
+  margin-top: 18px;
+  background: var(--ash-rule, var(--color-border));
+  border: 1px solid var(--ash-rule, var(--color-border));
+  border-radius: 12px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.flux-stat {
+  background: color-mix(in srgb, var(--ash-bg, var(--color-surface)) 96%, white);
+  padding: 11px 12px;
+  min-width: 0;
+}
+
+.dark .flux-stat {
+  background: var(--color-surface);
+}
+
+.flux-stat-k { display: block; font-size: 9px; }
+
+.flux-stat-v {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(14px, 3.4vw, 18px);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flux-stat-v small { font-size: 0.6em; opacity: 0.5; margin-left: 3px; }
+
+.flux-method {
+  position: relative;
+  z-index: var(--z-panel-content);
+  font-size: 10px;
+  opacity: 0.5;
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
+
+.pev-empty {
+  font-size: var(--t-sm);
+  opacity: 0.6;
+  padding: 24px 0;
+  text-align: center;
+  border: 1px dashed var(--ash-rule, var(--color-border));
+  border-radius: 10px;
+}
+
+.pev-track {
+  position: relative;
+  height: 32px;
+  border: 1px solid var(--ash-rule, var(--color-border));
+  border-radius: 8px;
+  background: repeating-linear-gradient(90deg, transparent 0 23px, color-mix(in srgb, var(--ash-fg, var(--color-text)) 6%, transparent) 23px 24px);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.pev-blip {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 3px;
+  opacity: 0.85;
+}
+
+.pev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.pev-item {
+  display: flex;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--ash-rule, var(--color-border));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ash-bg, var(--color-surface)) 96%, white);
+}
+
+.dark .pev-item {
+  background: var(--color-surface);
+}
+
+.pev-dot { width: 8px; height: 8px; border-radius: 999px; margin-top: 5px; flex: none; }
+.pev-body { min-width: 0; flex: 1; }
+.pev-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+
+.pev-sev {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pev-time { font-size: 10px; opacity: 0.55; }
+
+.pev-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 7px;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.pev-shape { font-size: 11px; opacity: 0.58; margin: 7px 0 0; line-height: 1.45; }
+
+.flux-rhythm { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.diurnal { display: flex; flex-direction: column; align-items: center; gap: 9px; flex: none; }
+.diurnal-ring { fill: none; stroke: var(--ash-rule, var(--color-border)); stroke-width: 1; }
+.diurnal-wedge { fill: var(--ash-crimson, var(--color-primary-bg)); transition: opacity 0.3s; }
+.diurnal-wedge.is-night { fill: var(--ash-fg, var(--color-text)); }
+.diurnal-wedge:hover { opacity: 1 !important; }
+.diurnal-tick { font-family: var(--font-mono); font-size: 9px; fill: color-mix(in srgb, var(--ash-fg, var(--color-text)) 55%, transparent); }
+.diurnal-label { text-align: center; }
+.flux-rhythm-note { flex: 1; min-width: 200px; font-size: var(--t-sm); opacity: 0.68; margin: 0; }
+
+@container (max-width: 560px) {
+  .flux-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flux-head { flex-direction: column; }
+  .flux-read { text-align: left; }
+}
+
+@media (max-width: 560px) {
+  .flux-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flux-rhythm { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diurnal-wedge { transition: none; }
+}
